@@ -1,0 +1,11 @@
+fastapi>=0.116,<0.142
+uvicorn>=0.34,<0.53
+SQLAlchemy>=2.0.39,<2.1
+alembic>=1.15,<2
+PyJWT>=2.10,<3
+psycopg[binary]>=3.2,<4
+httpx>=0.28,<0.29
+soundfile>=0.13,<0.14
+numpy>=1.26,<3
+Pillow>=11,<13
+pytest>=8,<10

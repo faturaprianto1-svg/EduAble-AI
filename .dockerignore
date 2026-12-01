@@ -1,0 +1,11 @@
+.git
+.openai
+.env
+**/.venv
+**/node_modules
+**/__pycache__
+**/storage
+**/dist
+**/test-results
+frontend/public/engine
+frontend/public/EduAble-AI.zip

@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+*.sqlite*
+storage/
+.env
+.pytest_cache/
+test-results/
+playwright-report/
+.sites/
+frontend/public/engine/
+frontend/public/EduAble-AI.zip

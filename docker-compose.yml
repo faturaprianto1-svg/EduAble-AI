@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: eduable
+      POSTGRES_USER: eduable
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Salin .env.example ke .env dan isi DB_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eduable -d eduable"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  web:
+    build:
+      context: .
+      args:
+        INSTALL_KOKORO: ${INSTALL_KOKORO:-1}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://eduable:${DB_PASSWORD}@db:5432/eduable
+      STORAGE_DIR: /srv/data
+      FRONTEND_DIST: /srv/web
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:8015"
+    volumes:
+      - material:/srv/data
+      - models:/home/eduable/.cache
+volumes:
+  database:
+  material:
+  models:
