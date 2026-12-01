@@ -52,7 +52,7 @@ def create(c, u, b):
     require(cid in class_ids(c, u))
     questions = b.get("questions", [])
     require(
-        isinstance(questions, list) and len(questions) <= 12, "Maksimal 12 soal.", 422
+        isinstance(questions, list) and len(questions) <= 15, "Maksimal 15 soal.", 422
     )
     for q in questions:
         require(

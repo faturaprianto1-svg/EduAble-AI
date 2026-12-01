@@ -32,7 +32,8 @@ export function signout() {
 }
 export function clearLessons() {
   for (const k of Object.keys(sessionStorage))
-    if (k.startsWith("eduable.lesson.")) sessionStorage.removeItem(k);
+    if (k.startsWith("eduable.lesson.") || k.startsWith("eduable.level."))
+      sessionStorage.removeItem(k);
 }
 function local(path: string, method: string, body?: Data): Promise<any> {
   if (!worker) {

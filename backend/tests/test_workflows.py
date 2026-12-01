@@ -95,7 +95,7 @@ def test_parent_gate_and_child_scope(client):
     assert client.get(P + "/materials", headers=student).status_code == 403
     assert (
         client.post(
-            P + "/materials/1/quiz", headers=student, json={"answers": [0, 1, 2]}
+            P + "/materials/1/quiz", headers=student, json={"answers": [0] * 12}
         ).status_code
         == 403
     )
@@ -123,10 +123,12 @@ def test_quiz_recommendation_share_and_ppi(client):
     teacher = auth(client, "guru")
     parent = auth(client, "ortu")
     m = client.get(P + "/materials/1", headers=student).json()
-    assert all(len(x) == 2 for x in m["questions"])
+    assert len(m["questions"]) >= 10
+    assert all(len(x) == 2 and len(x[1]) == 4 for x in m["questions"])
+    wrong_answers = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
     assert (
         client.post(
-            P + "/materials/1/quiz", headers=student, json={"answers": [1, 0, 0]}
+            P + "/materials/1/quiz", headers=student, json={"answers": wrong_answers}
         ).json()["score"]
         == 0
     )

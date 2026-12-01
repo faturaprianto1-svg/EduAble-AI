@@ -129,6 +129,9 @@ export function AiLiteracyPage({ user }: { user: User }) {
                         checked={choice === i}
                         onChange={() => choose(i)}
                       />
+                      <span className="option-letter">
+                        {String.fromCharCode(65 + i)}
+                      </span>
                       <span>{x}</span>
                     </label>
                   ))}

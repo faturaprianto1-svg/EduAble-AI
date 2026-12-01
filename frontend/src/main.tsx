@@ -205,7 +205,7 @@ function App() {
                 ref={main}
                 id="main"
                 tabIndex={-1}
-                key={route}
+                key={page}
               >
                 {page === "beranda" ? (
                   <TeacherDashboard user={user} />

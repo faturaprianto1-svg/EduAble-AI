@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
+  GraduationCap,
+  Layers3,
   MessageCircle,
   Send,
   Headphones,
@@ -113,6 +117,22 @@ function Assistant({
     </section>
   );
 }
+function formatQuestionSpeech(
+  index: number,
+  question: string,
+  options: string[],
+): string {
+  const trimmed = question.trim();
+  const endPunct = trimmed.endsWith("?") ? "?" : ".";
+  const cleanQ = trimmed
+    .replace(/…|\.{3,}/g, "titik-titik")
+    .replace(/\s+/g, " ")
+    .replace(/[.?!]+$/, "");
+  const choices = options
+    .map((opt, idx) => `${String.fromCharCode(65 + idx)}. ${opt}`)
+    .join(". ");
+  return `Nomor ${index + 1}, ${cleanQ}${endPunct} ${choices}.`;
+}
 function Exercise({
   m,
   onCompleted,
@@ -126,10 +146,18 @@ function Exercise({
     a = useAction();
   const qs = m.questions as [string, string[]][];
   if (!qs.length) return null;
+  const answeredCount = qs.filter((_, i) => answers[i] !== undefined).length;
   return (
     <section className="panel">
-      <p className="eyebrow">Uji pemahaman</p>
-      <h2>{m.reinforcement ? "Latihan penguatan" : "Latihan mandiri"}</h2>
+      <div className="quiz-head-row">
+        <div>
+          <p className="eyebrow">Uji pemahaman · Pilihan ganda</p>
+          <h2>{m.reinforcement ? "Latihan penguatan" : "Latihan mandiri"}</h2>
+        </div>
+        <span className="chip quiz-count">
+          {answeredCount}/{qs.length} soal terjawab
+        </span>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -151,30 +179,34 @@ function Exercise({
             <TtsAudioPlayer
               compact
               mid={m.id}
-              text={q + ". " + options.join(". ")}
+              text={formatQuestionSpeech(i, q, options)}
               label={"Bacakan soal " + (i + 1)}
             />
-            {options.map((o, j) => (
-              <label
-                className={
-                  "option option-card" +
-                  (answers[i] === j ? " is-selected" : "")
-                }
-                key={j}
-              >
-                <input
-                  type="radio"
-                  name={"q" + i}
-                  checked={answers[i] === j}
-                  required
-                  onChange={() => {
-                    set({ ...answers, [i]: j });
-                    show(null);
-                  }}
-                />
-                <span>{o}</span>
-              </label>
-            ))}
+            {options.map((o, j) => {
+              const letter = String.fromCharCode(65 + j);
+              return (
+                <label
+                  className={
+                    "option option-card" +
+                    (answers[i] === j ? " is-selected" : "")
+                  }
+                  key={j}
+                >
+                  <input
+                    type="radio"
+                    name={"q" + i}
+                    checked={answers[i] === j}
+                    required
+                    onChange={() => {
+                      set({ ...answers, [i]: j });
+                      show(null);
+                    }}
+                  />
+                  <span className="option-letter">{letter}</span>
+                  <span>{o}</span>
+                </label>
+              );
+            })}
           </fieldset>
         ))}
         <button className="primary" disabled={a.busy}>
@@ -343,14 +375,35 @@ function Content({
     </>
   );
 }
+type LevelChoice = "SD" | "SMP" | "ALL";
+function byLevel(items: Data[], lv: LevelChoice) {
+  return lv === "ALL"
+    ? items
+    : items.filter((x) =>
+        String(x.subject || "")
+          .toUpperCase()
+          .startsWith(lv + " "),
+      );
+}
 export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
+  const key = "eduable.lesson." + user.id;
+  const levelKey = "eduable.level." + user.id;
   const [list, set] = useState<Data[]>([]),
-    [level, setLevel] = useState<"ALL" | "SD" | "SMP">("ALL"),
+    [level, setLevelState] = useState<LevelChoice | null>(() => {
+      const saved = sessionStorage.getItem(levelKey);
+      if (saved === "SD" || saved === "SMP" || saved === "ALL") return saved;
+      return id ? "ALL" : null;
+    }),
     [ver, refresh] = useState(0),
     [err, error] = useState(""),
     [offline, off] = useState(false),
     [loading, busy] = useState(true);
-  const key = "eduable.lesson." + user.id;
+  function chooseLevel(next: LevelChoice | null, targetHash?: string) {
+    setLevelState(next);
+    if (next) sessionStorage.setItem(levelKey, next);
+    else sessionStorage.removeItem(levelKey);
+    if (targetHash !== undefined) location.hash = targetHash;
+  }
   useEffect(() => {
     let active = true;
     if (!list.length) busy(true);
@@ -382,19 +435,13 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
     return () => {
       active = false;
     };
-  }, [key, id, ver]);
-  const filtered =
-    level === "ALL"
-      ? list
-      : list.filter((x) =>
-          String(x.subject || "")
-            .toUpperCase()
-            .startsWith(level + " "),
-        );
+  }, [key, ver]);
+  const effectiveLevel: LevelChoice = level || "ALL";
+  const filtered = byLevel(list, effectiveLevel);
   const activeList = filtered.length ? filtered : list;
-  const foundIdx = id ? activeList.findIndex((m) => m.id === id) : 0;
-  const index = foundIdx >= 0 ? foundIdx : 0;
-  const m = activeList[index];
+  const foundIdx = id ? activeList.findIndex((x) => x.id === id) : -1;
+  const m = id ? activeList[foundIdx >= 0 ? foundIdx : 0] : undefined;
+  const index = m ? activeList.findIndex((x) => x.id === m.id) : 0;
   useEffect(() => {
     if (m && !offline) {
       let old: Data[] = [];
@@ -415,7 +462,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
   }, [m, offline, key, list]);
   if (loading) return <Busy />;
   if (err) return <Notice error>{err}</Notice>;
-  if (!m)
+  if (!list.length)
     return (
       <>
         <h1>Materi belajar</h1>
@@ -426,6 +473,211 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
     (x) => (x.progress?.attempts ?? 0) > 0,
   ).length;
   const pctDone = list.length ? Math.round((doneCount / list.length) * 100) : 0;
+  const sdCount = byLevel(list, "SD").length;
+  const smpCount = byLevel(list, "SMP").length;
+
+  const welcomeBanner = (
+    <section className="student-welcome" aria-label="Ringkasan progres belajar">
+      <div className="student-welcome-copy">
+        <p className="eyebrow">
+          <Sparkles size={15} aria-hidden="true" /> Ruang Belajar Inklusif
+        </p>
+        <strong>Halo, {user.full_name}! Siap belajar hari ini?</strong>
+        <p className="sub">
+          {doneCount > 0
+            ? `${doneCount} dari ${list.length} materi sudah dikerjakan latihannya.`
+            : `Ada ${list.length} materi seru SD & SMP siap kamu jelajahi.`}
+        </p>
+      </div>
+      <div className="student-progress-box">
+        <div className="progress-label-row">
+          <span className="progress-title">
+            <Star size={15} aria-hidden="true" /> Progres Latihan
+          </span>
+          <strong>
+            {doneCount}/{list.length} materi
+          </strong>
+        </div>
+        <div
+          className="track warm"
+          role="progressbar"
+          aria-valuenow={pctDone}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Persentase materi yang telah dikerjakan"
+        >
+          <i style={{ width: pctDone + "%" }} />
+        </div>
+      </div>
+    </section>
+  );
+
+  // Stage 1: Pick educational level BEFORE entering modules
+  if (!id && !level) {
+    return (
+      <div className="page-stack">
+        {offline && (
+          <Notice>
+            Mode luring. Kamu dapat membaca materi yang sudah dibuka di tab ini.
+          </Notice>
+        )}
+        {welcomeBanner}
+        <section className="panel" aria-labelledby="pick-level-title">
+          <p className="eyebrow">
+            <Layers3 size={15} aria-hidden="true" /> Langkah 1 · Pilih Jenjang
+          </p>
+          <h1 id="pick-level-title" className="stage-title">
+            Pilih jenjang belajarmu terlebih dahulu
+          </h1>
+          <p className="sub">
+            Setelah memilih jenjang SD atau SMP, daftar modul pelajaran akan
+            ditampilkan sesuai jenjangmu.
+          </p>
+          <div className="level-gate-grid">
+            <button
+              type="button"
+              className="role-card tone-card-peach"
+              onClick={() => chooseLevel("SD")}
+            >
+              <div className="role-card-top">
+                <span className="tile-icon peach" aria-hidden="true">
+                  <GraduationCap />
+                </span>
+                <span className="role-badge peach">{sdCount} materi</span>
+              </div>
+              <strong>Jenjang SD</strong>
+              <span className="role-desc">
+                Materi dasar Matematika, IPA, dan Bahasa Indonesia untuk siswa
+                Sekolah Dasar.
+              </span>
+              <span className="role-cta">
+                Pilih Jenjang SD <ArrowRight size={16} aria-hidden="true" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="role-card tone-card-lilac"
+              onClick={() => chooseLevel("SMP")}
+            >
+              <div className="role-card-top">
+                <span className="tile-icon lilac" aria-hidden="true">
+                  <BookOpen />
+                </span>
+                <span className="role-badge lilac">{smpCount} materi</span>
+              </div>
+              <strong>Jenjang SMP</strong>
+              <span className="role-desc">
+                Aljabar, Biologi Sel, Hukum Newton, Teks Berita, dan IPS untuk
+                siswa SMP.
+              </span>
+              <span className="role-cta">
+                Pilih Jenjang SMP <ArrowRight size={16} aria-hidden="true" />
+              </span>
+            </button>
+          </div>
+          <div className="actions" style={{ marginTop: "1.1rem" }}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => chooseLevel("ALL")}
+            >
+              Lihat semua materi SD &amp; SMP ({list.length} materi)
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // Stage 2: Level picked, show matching module list BEFORE entering a lesson
+  if (!id && level) {
+    const levelTitle =
+      level === "ALL"
+        ? "Semua Materi Belajar (SD & SMP)"
+        : `Materi Jenjang ${level}`;
+    return (
+      <div className="page-stack">
+        {offline && (
+          <Notice>
+            Mode luring. Kamu dapat membaca materi yang sudah dibuka di tab ini.
+          </Notice>
+        )}
+        {welcomeBanner}
+        <section className="panel" aria-labelledby="pick-module-title">
+          <div className="catalog-head">
+            <div>
+              <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
+                Langkah 2 · Pilih Modul Pelajaran
+              </p>
+              <h1 id="pick-module-title" className="stage-title">
+                {levelTitle}
+              </h1>
+            </div>
+            <div className="actions" style={{ margin: 0 }}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => chooseLevel(null, "belajar")}
+              >
+                <ArrowLeft size={16} aria-hidden="true" /> Ganti jenjang
+              </button>
+              {(["ALL", "SD", "SMP"] as const).map((lv) => (
+                <button
+                  key={lv}
+                  type="button"
+                  className={level === lv ? "primary" : "secondary"}
+                  aria-pressed={level === lv}
+                  onClick={() => chooseLevel(lv)}
+                >
+                  {lv === "ALL" ? "Semua" : "Jenjang " + lv}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="module-catalog-cards">
+            {activeList.map((item) => {
+              const tone = subjectTone(item.subject);
+              const score =
+                (item.progress?.attempts ?? 0) > 0
+                  ? item.progress?.completion_pct
+                  : null;
+              return (
+                <a
+                  key={item.id}
+                  href={"#belajar/" + item.id}
+                  className={"module-card tone-card-" + tone}
+                >
+                  <div className="module-card-top">
+                    <span className={"subject-pill tone-" + tone}>
+                      {item.subject}
+                    </span>
+                    {score != null && (
+                      <span
+                        className="lesson-star"
+                        aria-label={"Skor " + score + " persen"}
+                      >
+                        ★ {score}%
+                      </span>
+                    )}
+                  </div>
+                  <h2>{item.title}</h2>
+                  <p className="sub" style={{ margin: 0 }}>
+                    {item.topic} · {item.questions.length} soal pilihan ganda
+                  </p>
+                  <span className="role-cta">
+                    Buka modul <ArrowRight size={16} aria-hidden="true" />
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // Stage 3: Inside selected module (keeps chosen level locked cleanly)
   return (
     <div className="page-stack">
       {offline && (
@@ -433,55 +685,42 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
           Mode luring. Kamu dapat membaca materi yang sudah dibuka di tab ini.
         </Notice>
       )}
-      <section className="student-welcome" aria-label="Ringkasan progres belajar">
-        <div className="student-welcome-copy">
-          <p className="eyebrow">
-            <Sparkles size={15} aria-hidden="true" /> Ruang Belajar Inklusif
-          </p>
-          <strong>Halo, {user.full_name}! Siap belajar hari ini?</strong>
-          <p className="sub">
-            {doneCount > 0
-              ? `${doneCount} dari ${list.length} materi sudah dikerjakan latihannya.`
-              : `Ada ${list.length} materi seru SD & SMP siap kamu jelajahi.`}
-          </p>
-        </div>
-        <div className="student-progress-box">
-          <div className="progress-label-row">
-            <span className="progress-title">
-              <Star size={15} aria-hidden="true" /> Progres Latihan
-            </span>
-            <strong>
-              {doneCount}/{list.length} materi
-            </strong>
-          </div>
-          <div
-            className="track warm"
-            role="progressbar"
-            aria-valuenow={pctDone}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Persentase materi yang telah dikerjakan"
-          >
-            <i style={{ width: pctDone + "%" }} />
-          </div>
-        </div>
-      </section>
+      {welcomeBanner}
       <section className="panel" aria-label="Daftar materi SD dan SMP">
         <div className="catalog-head">
           <div>
             <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
-              Katalog Materi SD &amp; SMP
+              Katalog Materi {effectiveLevel === "ALL" ? "SD & SMP" : effectiveLevel}
             </p>
-            <strong>Pilih jenjang dan materi belajar ({activeList.length} materi)</strong>
+            <strong>
+              Pilih materi belajar ({activeList.length} materi)
+            </strong>
           </div>
           <div className="actions" style={{ margin: 0 }}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => chooseLevel(null, "belajar")}
+            >
+              <ArrowLeft size={16} aria-hidden="true" /> Ganti jenjang
+            </button>
             {(["ALL", "SD", "SMP"] as const).map((lv) => (
               <button
                 key={lv}
                 type="button"
-                className={level === lv ? "primary" : "secondary"}
-                aria-pressed={level === lv}
-                onClick={() => setLevel(lv)}
+                className={effectiveLevel === lv ? "primary" : "secondary"}
+                aria-pressed={effectiveLevel === lv}
+                onClick={() => {
+                  const nextItems = byLevel(list, lv);
+                  chooseLevel(lv);
+                  if (
+                    nextItems.length &&
+                    m &&
+                    !nextItems.some((x) => x.id === m.id)
+                  ) {
+                    location.hash = "belajar/" + nextItems[0].id;
+                  }
+                }}
               >
                 {lv === "ALL" ? "Semua" : "Jenjang " + lv}
               </button>
@@ -490,7 +729,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
         </div>
         <div className="lesson-catalog-grid">
           {activeList.map((item) => {
-            const current = item.id === m.id;
+            const current = m && item.id === m.id;
             const tone = subjectTone(item.subject);
             const score =
               (item.progress?.attempts ?? 0) > 0
@@ -508,7 +747,10 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                 <span className={"lesson-dot tone-" + tone} aria-hidden="true" />
                 <span className="lesson-pill-text">{item.title}</span>
                 {score != null && (
-                  <span className="lesson-star" aria-label={"Skor " + score + " persen"}>
+                  <span
+                    className="lesson-star"
+                    aria-label={"Skor " + score + " persen"}
+                  >
                     ★ {score}%
                   </span>
                 )}
@@ -517,12 +759,14 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
           })}
         </div>
       </section>
-      <Content
-        key={m.id}
-        m={m}
-        offline={offline}
-        onCompleted={() => refresh((n) => n + 1)}
-      />
+      {m && (
+        <Content
+          key={m.id}
+          m={m}
+          offline={offline}
+          onCompleted={() => refresh((n) => n + 1)}
+        />
+      )}
       <nav className="panel pager" aria-label="Urutan materi">
         {index > 0 ? (
           <a href={"#belajar/" + activeList[index - 1].id}>Sebelumnya</a>

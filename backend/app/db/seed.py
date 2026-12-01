@@ -156,7 +156,18 @@ def seed():
             subject="SD · Matematika",
             topic="Pecahan",
             original_content="Jika penyebut sama, pecahan dengan pembilang lebih besar memiliki nilai lebih besar.",
-            questions=[["Mana yang lebih besar?", ["1/4", "3/4"], 1]],
+            questions=[
+                ["Mana yang lebih besar antara 1/4 dan 3/4?", ["1/4", "3/4", "Keduanya sama", "0"], 1],
+                ["Antara 2/5 dan 4/5, pecahan yang lebih kecil adalah …", ["2/5", "4/5", "5/5", "1"], 0],
+                ["Tanda yang tepat untuk membandingkan 3/6 dan 5/6 adalah …", [">", "=", "<", "+"], 2],
+                ["Jika pembilang lebih besar saat penyebut sama, nilainya menjadi …", ["Lebih kecil", "Lebih besar", "Sama dengan nol", "Hilang"], 1],
+                ["Urutan pecahan dari terkecil antara 4/7, 1/7, dan 3/7 adalah …", ["4/7, 3/7, 1/7", "1/7, 4/7, 3/7", "1/7, 3/7, 4/7", "3/7, 1/7, 4/7"], 2],
+                ["Antara 5/8 dan 2/8, manakah yang lebih besar?", ["2/8", "1/8", "Keduanya sama", "5/8"], 3],
+                ["Pecahan 3/4 memiliki pembilang bernilai …", ["3", "4", "7", "1"], 0],
+                ["Jika dua kue dibagi 8 sama besar, memakan 6 potong berarti lebih banyak daripada memakan …", ["7 potong", "8 potong", "3 potong", "9 potong"], 2],
+                ["Pernyataan yang benar tentang 2/3 dan 1/3 adalah …", ["2/3 lebih besar dari 1/3", "1/3 lebih besar dari 2/3", "2/3 sama dengan 1/3", "Tidak bisa dibandingkan"], 0],
+                ["Antara 7/10 dan 9/10, manakah yang mendekati 1 utuh?", ["7/10", "9/10", "1/10", "3/10"], 1],
+            ],
         )
         add(
             c,
