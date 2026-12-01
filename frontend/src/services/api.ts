@@ -1,40 +1,38 @@
-export type Data = Record<string, any>;
-export type User = {
-  id: number;
-  role: string;
-  class_id: number | null;
-  full_name: string;
-  email: string;
-  username?: string;
-};
-export const hosted = import.meta.env.VITE_BROWSER_DEMO === "1";
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message);
-  }
-}
+import { ApiError, type Data, type User } from "./types";
+import {
+  hasSupabase,
+  signoutSupabase,
+  supabaseApi,
+} from "./supabaseBackend";
+
+export { ApiError, hasSupabase, type Data, type User };
+export const downloadable = import.meta.env.VITE_BROWSER_DEMO === "1";
+export const hosted = import.meta.env.VITE_BROWSER_DEMO === "1" && !hasSupabase;
+
 let worker: Worker | undefined;
 let next = 0;
 const pending = new Map<
   number,
   { resolve: (value: any) => void; reject: (e: Error) => void }
 >();
+
 export function credentials() {
   return sessionStorage.getItem("eduable.token") || "";
 }
+
 export function signout() {
   sessionStorage.removeItem("eduable.token");
   sessionStorage.removeItem("eduable.user");
   clearLessons();
+  if (hasSupabase) void signoutSupabase();
 }
+
 export function clearLessons() {
   for (const k of Object.keys(sessionStorage))
     if (k.startsWith("eduable.lesson.") || k.startsWith("eduable.level."))
       sessionStorage.removeItem(k);
 }
+
 function local(path: string, method: string, body?: Data): Promise<any> {
   if (!worker) {
     worker = new Worker("/demo-worker.js");
@@ -61,11 +59,13 @@ function local(path: string, method: string, body?: Data): Promise<any> {
     worker!.postMessage({ id, path, method, body, token: credentials() });
   });
 }
+
 export async function api(
   path: string,
   method = "GET",
   body?: Data,
 ): Promise<any> {
+  if (hasSupabase) return supabaseApi(path, method, body);
   if (hosted) return local(path, method, body);
   const response = await fetch("/api/v1" + path, {
     method,
@@ -86,6 +86,7 @@ export async function api(
   }
   return response.json();
 }
+
 export async function blobURL(path: string): Promise<string> {
   if (!path.startsWith("/api/v1/")) return path;
   if (hosted) {
@@ -99,6 +100,7 @@ export async function blobURL(path: string): Promise<string> {
   if (!res.ok) throw Error("Media belum tersedia.");
   return URL.createObjectURL(await res.blob());
 }
+
 export function asData(file: File): Promise<string> {
   if (file.size > 5000000)
     return Promise.reject(new Error("Ukuran maksimum 5 MB."));

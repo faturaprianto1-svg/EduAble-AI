@@ -18,7 +18,7 @@ const options = {
     visual_alerts: "Peringatan visual",
   },
 };
-export function ProfilePage({ user, sid }: { user: User; sid: number }) {
+export function ProfilePage({ user, sid }: { user: User; sid: number | string }) {
   const { data, error } = useLoad("/profiles/" + sid),
     [p, set] = useState<Data | null>(null),
     prefs = usePrefs(),

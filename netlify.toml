@@ -1,12 +1,15 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "python3 scripts/prepare_demo.py && python3 scripts/bundle_source.py && cd frontend && npm ci && VITE_BROWSER_DEMO=1 npm run build"
+  command = "python3 scripts/bundle_source.py && cd frontend && npm ci && npm run build"
   publish = "frontend/dist"
 
 [build.environment]
   NODE_VERSION = "22"
   PYTHON_VERSION = "3.12"
+  VITE_BROWSER_DEMO = "1"
+  VITE_SUPABASE_URL = "https://iltryqvrvnnmdtnkrigv.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HHkYQi0HG24PMHoHj77H1g_KIqLUvik"
 
 [[redirects]]
   from = "/*"

@@ -16,7 +16,7 @@ import {
   EyeOff,
   Download,
 } from "lucide-react";
-import { api, hosted, type User } from "../services/api";
+import { api, downloadable, hosted, type User } from "../services/api";
 import { Brand, Dialog, Notice, useAction } from "../components/ui";
 
 const roleCards: Array<{
@@ -261,7 +261,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
       <footer className="public-foot">
         <span>EduAble AI · Kelompok 46</span>
         <div>
-          {hosted && (
+          {downloadable && (
             <a href="/EduAble-AI.zip" download>
               <Download size={16} /> Unduh proyek
             </a>
@@ -298,8 +298,8 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
               {authMode === "register" ? (
                 <>
                   <p className="sub">
-                    Tanpa email atau nama asli — cukup buat username dan kata
-                    sandi sendiri.
+                    Tanpa email atau nama asli, cukup buat username dan kata
+                    sandi. Progresmu otomatis tersimpan di database.
                   </p>
                   <fieldset>
                     <legend>Pilih peran</legend>
@@ -407,7 +407,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
                 materi, menyunting adaptasi AI, lalu menyetujuinya sebelum
                 terbit.
               </p>
-              {hosted && (
+              {downloadable && (
                 <a className="secondary" href="/EduAble-AI.zip" download>
                   <Download />
                   Unduh kode dan panduan instalasi

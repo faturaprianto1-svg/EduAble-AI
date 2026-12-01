@@ -20,7 +20,15 @@ import "@fontsource/dm-sans/700.css";
 import "@fontsource/bricolage-grotesque/600.css";
 import "@fontsource/bricolage-grotesque/700.css";
 import "./style.css";
-import { api, credentials, hosted, signout, type User } from "./services/api";
+import {
+  api,
+  credentials,
+  downloadable,
+  hasSupabase,
+  hosted,
+  signout,
+  type User,
+} from "./services/api";
 import { AccessibilityContext } from "./context/AccessibilityContext";
 import { Brand, roles, Title, Busy } from "./components/ui";
 import { LoginPage } from "./pages/LoginPage";
@@ -50,14 +58,17 @@ const all = [
 ] as const;
 function App() {
   const [user, setUser] = useState<User | null>(null),
-    [loading, busy] = useState(!hosted && !!credentials()),
+    [loading, busy] = useState(hasSupabase || (!hosted && !!credentials())),
     [route, setRoute] = useState(location.hash.slice(1)),
     [menu, show] = useState(false);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!hosted && credentials())
+    if (hasSupabase || (!hosted && credentials()))
       api("/auth/me")
-        .then(setUser)
+        .then((u) => {
+          sessionStorage.setItem("eduable.user", JSON.stringify(u));
+          setUser(u);
+        })
         .catch(() => {
           try {
             const saved = JSON.parse(
@@ -190,7 +201,7 @@ function App() {
                     ))}
                 </nav>
                 <div className="sidebar-foot">
-                  {hosted && (
+                  {downloadable && (
                     <a href="/EduAble-AI.zip" download>
                       <Download /> Unduh proyek
                     </a>
@@ -222,7 +233,7 @@ function App() {
                 ) : page === "belajar" ? (
                   <StudentLearningPage user={user} id={id} />
                 ) : page === "profil" ? (
-                  <ProfilePage user={user} sid={id || user.id} />
+                  <ProfilePage user={user} sid={param || user.id} />
                 ) : page === "literasi" ? (
                   <AiLiteracyPage user={user} />
                 ) : page === "ppi" ? (

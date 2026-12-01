@@ -375,15 +375,27 @@ function Content({
     </>
   );
 }
-type LevelChoice = "SD" | "SMP" | "ALL";
+type LevelChoice = "SD" | "SMP";
 function byLevel(items: Data[], lv: LevelChoice) {
-  return lv === "ALL"
-    ? items
-    : items.filter((x) =>
-        String(x.subject || "")
-          .toUpperCase()
-          .startsWith(lv + " "),
-      );
+  return items.filter(
+    (x) =>
+      String(x.level || "").toUpperCase() === lv ||
+      String(x.subject || "")
+        .toUpperCase()
+        .startsWith(lv + " "),
+  );
+}
+function inferLevel(item?: Data): LevelChoice {
+  if (
+    item &&
+    (String(item.level || "").toUpperCase() === "SMP" ||
+      String(item.subject || "")
+        .toUpperCase()
+        .startsWith("SMP "))
+  ) {
+    return "SMP";
+  }
+  return "SD";
 }
 export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
   const key = "eduable.lesson." + user.id;
@@ -391,8 +403,8 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
   const [list, set] = useState<Data[]>([]),
     [level, setLevelState] = useState<LevelChoice | null>(() => {
       const saved = sessionStorage.getItem(levelKey);
-      if (saved === "SD" || saved === "SMP" || saved === "ALL") return saved;
-      return id ? "ALL" : null;
+      if (saved === "SD" || saved === "SMP") return saved;
+      return null;
     }),
     [ver, refresh] = useState(0),
     [err, error] = useState(""),
@@ -436,7 +448,8 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
       active = false;
     };
   }, [key, ver]);
-  const effectiveLevel: LevelChoice = level || "ALL";
+  const directLesson = id ? list.find((x) => x.id === id) : undefined;
+  const effectiveLevel: LevelChoice = level || inferLevel(directLesson);
   const filtered = byLevel(list, effectiveLevel);
   const activeList = filtered.length ? filtered : list;
   const foundIdx = id ? activeList.findIndex((x) => x.id === id) : -1;
@@ -469,12 +482,20 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
         <p>Belum ada materi yang tersedia.</p>
       </>
     );
-  const doneCount = list.filter(
-    (x) => (x.progress?.attempts ?? 0) > 0,
-  ).length;
-  const pctDone = list.length ? Math.round((doneCount / list.length) * 100) : 0;
-  const sdCount = byLevel(list, "SD").length;
-  const smpCount = byLevel(list, "SMP").length;
+  const sdList = byLevel(list, "SD");
+  const smpList = byLevel(list, "SMP");
+  const sdCount = sdList.length;
+  const smpCount = smpList.length;
+  const sdDone = sdList.filter((x) => (x.progress?.attempts ?? 0) > 0).length;
+  const smpDone = smpList.filter((x) => (x.progress?.attempts ?? 0) > 0).length;
+  const totalDone = sdDone + smpDone;
+  const scopedList = level || id ? activeList : list;
+  const doneCount = level || id
+    ? scopedList.filter((x) => (x.progress?.attempts ?? 0) > 0).length
+    : totalDone;
+  const pctDone = scopedList.length
+    ? Math.round((doneCount / scopedList.length) * 100)
+    : 0;
 
   const welcomeBanner = (
     <section className="student-welcome" aria-label="Ringkasan progres belajar">
@@ -484,18 +505,25 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
         </p>
         <strong>Halo, {user.full_name}! Siap belajar hari ini?</strong>
         <p className="sub">
-          {doneCount > 0
-            ? `${doneCount} dari ${list.length} materi sudah dikerjakan latihannya.`
-            : `Ada ${list.length} materi seru SD & SMP siap kamu jelajahi.`}
+          {level || id
+            ? doneCount > 0
+              ? `${doneCount} dari ${scopedList.length} materi Jenjang ${effectiveLevel} sudah dikerjakan latihannya.`
+              : `Ada ${scopedList.length} materi seru Jenjang ${effectiveLevel} siap kamu jelajahi.`
+            : totalDone > 0
+              ? `Progres SD ${sdDone}/${sdCount} materi · Progres SMP ${smpDone}/${smpCount} materi.`
+              : `Pilih jenjang SD (${sdCount} materi) atau SMP (${smpCount} materi) untuk mulai belajar.`}
         </p>
       </div>
       <div className="student-progress-box">
         <div className="progress-label-row">
           <span className="progress-title">
-            <Star size={15} aria-hidden="true" /> Progres Latihan
+            <Star size={15} aria-hidden="true" />{" "}
+            {level || id
+              ? `Progres Jenjang ${effectiveLevel}`
+              : "Progres Keseluruhan"}
           </span>
           <strong>
-            {doneCount}/{list.length} materi
+            {doneCount}/{scopedList.length} materi
           </strong>
         </div>
         <div
@@ -530,8 +558,8 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
             Pilih jenjang belajarmu terlebih dahulu
           </h1>
           <p className="sub">
-            Setelah memilih jenjang SD atau SMP, daftar modul pelajaran akan
-            ditampilkan sesuai jenjangmu.
+            Modul SD dan SMP kini terpisah agar kamu bisa fokus belajar sesuai
+            jenjangmu. Progres tiap akun tersimpan di database.
           </p>
           <div className="level-gate-grid">
             <button
@@ -543,7 +571,9 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                 <span className="tile-icon peach" aria-hidden="true">
                   <GraduationCap />
                 </span>
-                <span className="role-badge peach">{sdCount} materi</span>
+                <span className="role-badge peach">
+                  {sdDone > 0 ? `${sdDone}/${sdCount} selesai` : `${sdCount} materi`}
+                </span>
               </div>
               <strong>Jenjang SD</strong>
               <span className="role-desc">
@@ -551,7 +581,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                 Sekolah Dasar.
               </span>
               <span className="role-cta">
-                Pilih Jenjang SD <ArrowRight size={16} aria-hidden="true" />
+                Masuk Modul SD <ArrowRight size={16} aria-hidden="true" />
               </span>
             </button>
 
@@ -564,7 +594,11 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                 <span className="tile-icon lilac" aria-hidden="true">
                   <BookOpen />
                 </span>
-                <span className="role-badge lilac">{smpCount} materi</span>
+                <span className="role-badge lilac">
+                  {smpDone > 0
+                    ? `${smpDone}/${smpCount} selesai`
+                    : `${smpCount} materi`}
+                </span>
               </div>
               <strong>Jenjang SMP</strong>
               <span className="role-desc">
@@ -572,17 +606,8 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                 siswa SMP.
               </span>
               <span className="role-cta">
-                Pilih Jenjang SMP <ArrowRight size={16} aria-hidden="true" />
+                Masuk Modul SMP <ArrowRight size={16} aria-hidden="true" />
               </span>
-            </button>
-          </div>
-          <div className="actions" style={{ marginTop: "1.1rem" }}>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => chooseLevel("ALL")}
-            >
-              Lihat semua materi SD &amp; SMP ({list.length} materi)
             </button>
           </div>
         </section>
@@ -592,10 +617,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
 
   // Stage 2: Level picked, show matching module list BEFORE entering a lesson
   if (!id && level) {
-    const levelTitle =
-      level === "ALL"
-        ? "Semua Materi Belajar (SD & SMP)"
-        : `Materi Jenjang ${level}`;
+    const levelTitle = `Materi Jenjang ${level}`;
     return (
       <div className="page-stack">
         {offline && (
@@ -622,7 +644,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
               >
                 <ArrowLeft size={16} aria-hidden="true" /> Ganti jenjang
               </button>
-              {(["ALL", "SD", "SMP"] as const).map((lv) => (
+              {(["SD", "SMP"] as const).map((lv) => (
                 <button
                   key={lv}
                   type="button"
@@ -630,7 +652,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                   aria-pressed={level === lv}
                   onClick={() => chooseLevel(lv)}
                 >
-                  {lv === "ALL" ? "Semua" : "Jenjang " + lv}
+                  Jenjang {lv}
                 </button>
               ))}
             </div>
@@ -686,11 +708,14 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
         </Notice>
       )}
       {welcomeBanner}
-      <section className="panel" aria-label="Daftar materi SD dan SMP">
+      <section
+        className="panel"
+        aria-label={"Daftar materi jenjang " + effectiveLevel}
+      >
         <div className="catalog-head">
           <div>
             <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
-              Katalog Materi {effectiveLevel === "ALL" ? "SD & SMP" : effectiveLevel}
+              Katalog Materi {effectiveLevel}
             </p>
             <strong>
               Pilih materi belajar ({activeList.length} materi)
@@ -704,7 +729,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
             >
               <ArrowLeft size={16} aria-hidden="true" /> Ganti jenjang
             </button>
-            {(["ALL", "SD", "SMP"] as const).map((lv) => (
+            {(["SD", "SMP"] as const).map((lv) => (
               <button
                 key={lv}
                 type="button"
@@ -722,7 +747,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
                   }
                 }}
               >
-                {lv === "ALL" ? "Semua" : "Jenjang " + lv}
+                Jenjang {lv}
               </button>
             ))}
           </div>

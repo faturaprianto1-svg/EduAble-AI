@@ -21,13 +21,33 @@ import {
   AI,
   useMedia,
 } from "../components/ui";
+function isSmpMaterial(m: Data) {
+  return (
+    String(m.level || "").toUpperCase() === "SMP" ||
+    String(m.subject || "")
+      .toUpperCase()
+      .startsWith("SMP ")
+  );
+}
 export function Materials() {
   const { data, error } = useLoad<Data[]>("/materials");
+  const groups = data
+    ? [
+        {
+          title: "Jenjang SD",
+          items: data.filter((m) => !isSmpMaterial(m)),
+        },
+        {
+          title: "Jenjang SMP",
+          items: data.filter((m) => isSmpMaterial(m)),
+        },
+      ]
+    : [];
   return (
     <>
       <Title
         title="Materi adaptif"
-        description="Kelola materi dan versi aksesibel untuk kelasmu."
+        description="Kelola materi SD dan SMP serta versi aksesibel secara terpisah."
         action={
           <a className="primary" href="#buat">
             <Plus /> Buat materi adaptif
@@ -35,26 +55,42 @@ export function Materials() {
         }
       />
       <Result data={data} error={error} />
-      <div className="library-grid">
-        {data?.map((m) => (
-          <a href={"#edit/" + m.id} key={m.id} className="panel lib-card">
-            <span
-              className={
-                "tile-icon " + toneToTileColor[subjectTone(m.subject)]
-              }
-            >
-              <BookOpen />
-            </span>
-            <p className="eyebrow">
-              {m.subject} / {m.topic}
-            </p>
-            <h2>{m.title}</h2>
-            <span className={"chip " + (m.status === "approved" ? "ok" : "")}>
-              {m.status === "approved" ? "Disetujui guru" : "Menunggu tinjauan"}
-            </span>
-          </a>
-        ))}
-      </div>
+      {groups.map(
+        (g) =>
+          g.items.length > 0 && (
+            <section className="page-stack" key={g.title}>
+              <h2>
+                {g.title} ({g.items.length} materi)
+              </h2>
+              <div className="library-grid">
+                {g.items.map((m) => (
+                  <a href={"#edit/" + m.id} key={m.id} className="panel lib-card">
+                    <span
+                      className={
+                        "tile-icon " + toneToTileColor[subjectTone(m.subject)]
+                      }
+                    >
+                      <BookOpen />
+                    </span>
+                    <p className="eyebrow">
+                      {m.subject} / {m.topic}
+                    </p>
+                    <h3>{m.title}</h3>
+                    <span
+                      className={
+                        "chip " + (m.status === "approved" ? "ok" : "")
+                      }
+                    >
+                      {m.status === "approved"
+                        ? "Disetujui guru"
+                        : "Menunggu tinjauan"}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ),
+      )}
     </>
   );
 }
@@ -100,14 +136,21 @@ export function CreateMaterial() {
           </label>
           <div className="two-col">
             <label>
+              Jenjang
+              <select name="level" defaultValue="SD" required>
+                <option value="SD">SD</option>
+                <option value="SMP">SMP</option>
+              </select>
+            </label>
+            <label>
               Mata pelajaran
               <input required name="subject" maxLength={80} />
             </label>
-            <label>
-              Topik
-              <input required name="topic" maxLength={100} />
-            </label>
           </div>
+          <label>
+            Topik
+            <input required name="topic" maxLength={100} />
+          </label>
           <label>
             Kelas
             <select name="class_id" required>
