@@ -1,4 +1,5 @@
 import re
+from urllib.parse import parse_qs
 
 from app.api.v1.common import routes
 from app.core.security import Problem, identity, require, student_access
@@ -18,18 +19,23 @@ def execute(c, entry, bearer, body, params):
 
 
 def dispatch(method, path, bearer, body):
+    clean_path, _, query = path.partition("?")
+    payload = dict(body or {})
+    if method == "GET" and query:
+        for k, vals in parse_qs(query).items():
+            payload.setdefault(k, vals[0] if len(vals) == 1 else vals)
     for entry in routes:
         if entry[0] != method:
             continue
         pattern = re.sub(r"\{(\w+)\}", r"(?P<\1>[0-9]+)", entry[1])
-        match = re.fullmatch(pattern, path)
+        match = re.fullmatch(pattern, clean_path)
         if match:
             with engine.begin() as c:
                 return execute(
                     c,
                     entry,
                     bearer,
-                    body,
+                    payload,
                     {k: int(v) for k, v in match.groupdict().items()},
                 )
     raise Problem(404, "Halaman tidak ditemukan.")

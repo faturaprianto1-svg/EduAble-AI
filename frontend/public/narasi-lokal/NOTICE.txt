@@ -1,0 +1,5 @@
+EduAble uses the Echogarden Emscripten build of eSpeak NG 0.3.5 for offline Indonesian speech. The data-package index and accompanying data file have been reduced to the Indonesian voice, its English fallback and voice variant f3. The synthesizer itself is unmodified.
+License: GNU GPL version 3, included in COPYING.txt.
+Package and build instructions: https://github.com/echogarden-project/espeak-ng-emscripten
+Corresponding synthesizer source and build scripts: https://github.com/echogarden-project/espeak-ng/tree/fork
+The EduAble source archive includes scripts/prepare_animation_voice.py to reproduce this data selection.

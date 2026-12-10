@@ -1,7 +1,7 @@
 const FEMALE_VOICE_RE =
   /gadis|damayanti|google bahasa indonesia|putri|sari|indira|female|perempuan|wanita|wavenet-a|wavenet-d|standard-a|standard-d|neural2-a/i;
 const MALE_VOICE_RE =
-  /ardi|male|pria|laki|bapak|wavenet-b|wavenet-c|standard-b|standard-c/i;
+  /ardi|\bmale\b|pria|laki|bapak|wavenet-b|wavenet-c|standard-b|standard-c/i;
 
 export const DEFAULT_FEMALE_TTS_VOICE = "af_heart";
 
@@ -15,7 +15,9 @@ export function isDemoRecording(url?: string | null): boolean {
   return Boolean(url && /^\/rekaman-\d+\.wav$/i.test(url.trim()));
 }
 
-export function parseCaptionSegments(caption?: string | null): CaptionSegment[] {
+export function parseCaptionSegments(
+  caption?: string | null,
+): CaptionSegment[] {
   const raw = String(caption || "").trim();
   if (!raw) return [];
   const lines = raw
@@ -78,7 +80,7 @@ export function pickFemaleIndonesianVoice(
   const nonMale = indonesian.find((v) => !MALE_VOICE_RE.test(v.name));
   if (nonMale) return nonMale;
 
-  return indonesian[0];
+  return null;
 }
 
 export function createFemaleUtterance(
@@ -92,4 +94,37 @@ export function createFemaleUtterance(
   utterance.pitch = 1;
   if (voice) utterance.voice = voice;
   return utterance;
+}
+
+export function splitSpeechSegments(rawText: string): string[] {
+  const cleaned = String(rawText || "").trim();
+  if (!cleaned) return [];
+  const rawParts = cleaned
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const result: string[] = [];
+  for (const part of rawParts) {
+    if (part.length <= 220) {
+      result.push(part);
+      continue;
+    }
+    const words = part.split(/\s+/);
+    let chunk = "";
+    for (const w of words) {
+      if (chunk && chunk.length + 1 + w.length > 200) {
+        result.push(chunk);
+        chunk = w;
+      } else {
+        chunk = chunk ? `${chunk} ${w}` : w;
+      }
+    }
+    if (chunk) result.push(chunk);
+  }
+  return result.length ? result : [cleaned];
+}
+
+export function isCanceledSpeechError(event: Event): boolean {
+  const errCode = (event as Event & { error?: string }).error;
+  return errCode === "canceled" || errCode === "interrupted";
 }

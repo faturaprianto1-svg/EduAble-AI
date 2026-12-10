@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, type Data, type User } from "../services/api";
-import { Notice } from "../components/ui";
+import { Busy, Notice } from "../components/ui";
 const base: Data = {
   font_scale: 1,
   speech_rate: 1,
@@ -45,10 +45,12 @@ export function AccessibilityContext({
   children: ReactNode;
 }) {
   const [p, set] = useState<Data>(base),
-    [err, error] = useState("");
+    [err, error] = useState(""),
+    [ready, setReady] = useState(user.role !== "student");
   const queue = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
+    setReady(user.role !== "student");
     if (user.role === "student")
       api("/profiles/" + user.id)
         .then((v) => {
@@ -56,6 +58,9 @@ export function AccessibilityContext({
         })
         .catch((e) => {
           if (active) error(e.message);
+        })
+        .finally(() => {
+          if (active) setReady(true);
         });
     return () => {
       active = false;
@@ -85,7 +90,7 @@ export function AccessibilityContext({
   return (
     <Context.Provider value={{ p, set, save }}>
       <Notice error>{err}</Notice>
-      {children}
+      {ready ? children : <Busy />}
     </Context.Provider>
   );
 }

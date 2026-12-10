@@ -2,6 +2,12 @@
 
 Ruang belajar inklusif berbahasa Indonesia khusus jenjang SD dan SMP untuk siswa tunanetra, low vision, dan tunarungu. Guru menyiapkan materi dan meninjau adaptasi AI. Siswa belajar dengan format yang dipilih, mengerjakan latihan, dan menerima jalur penguatan yang disetujui guru.
 
+## Sesi belajar animasi
+
+Di halaman **Belajar**, pilih kelas, mata pelajaran, lalu buka modul. Seluruh 1.416 modul bawaan untuk kelas 1 SD hingga 9 SMP memiliki sesi animasi. Tiap adegan menjelaskan satu konsep. Siswa bisa memutar narasi, membaca transkrip, mengatur kecepatan, atau memilih **Kurangi gerak**. Tombol **Coba animasi belajar** di beranda menyediakan sembilan materi pilihan yang dapat dicoba sebelum masuk.
+
+Narasi memakai pilihan suara Indonesia yang sama dengan **Bacakan soal**. Jika suara perangkat tidak tersedia, aplikasi memakai rekaman contoh atau menghasilkan suara Indonesia di perangkat. Setiap modul bawaan berisi 12 soal latihan. Guru dapat menerbitkan modul kelas dengan 10–15 soal. Skor dihitung dari seluruh jawaban dalam latihan. UTS dan UAS mengikuti paket ujiannya masing-masing.
+
 ## Coba alur lengkap
 
 1. Di beranda, pilih **Guru & GPK → Masuk sebagai guru**. Buka draf **Membandingkan Dua Pecahan**, sunting teks sederhana, lalu pilih **Setujui & publikasikan**.
@@ -55,7 +61,7 @@ Untuk pemasangan sekolah, gunakan basis data kosong, `DEMO_MODE=0`, kunci `JWT_S
 ## Penyedia suara
 
 - **Kokoro-82M** menggunakan `TTS_PROVIDER=kokoro`, `KOKORO_LANG_CODE=a`, dan `KOKORO_VOICE=af_heart`. Pada Debian/Ubuntu pasang `espeak-ng` dan `libsndfile1`. Pasang PyTorch CPU, lalu dependensi lengkap seperti di bawah. Eksekusi pertama memerlukan koneksi untuk mengambil bobot `hexgrad/Kokoro-82M` dan suara. Pipeline dimuat saat diperlukan. Audio mono PCM WAV disimpan pada 24.000 Hz.
-- **Hybrid** menggunakan Web Speech API bahasa Indonesia untuk teks Indonesia dan Kokoro untuk kode bahasa Kokoro yang didukung. Model Kokoro v1 belum mempunyai suara Indonesia asli. Jika browser tidak menyediakan suara Indonesia, materi contoh menyediakan audio sintetis bahasa Indonesia yang dibundel. Ketersediaan suara sistem menentukan pembacaan teks baru dalam mode peramban.
+- **Hybrid** menggunakan Web Speech API bahasa Indonesia untuk teks Indonesia dan Kokoro untuk kode bahasa Kokoro yang didukung. Model Kokoro v1 belum mempunyai suara Indonesia asli. Jika browser tidak menyediakan suara Indonesia, materi contoh menyediakan audio sintetis bahasa Indonesia yang dibundel. Untuk soal dan sesi animasi, teks baru juga dapat dibacakan lewat mesin suara lokal yang disertakan.
 - **Mock** menghasilkan WAV pendek untuk menguji kontrak API, izin, byte ranges, dan cache tanpa mengunduh model.
 
 ```sh
@@ -99,6 +105,8 @@ npm run test:e2e
 ```
 
 Playwright menyiapkan server dengan basis data uji sementara. Untuk Chromium sistem, jalankan `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e`. Suite mencakup navigasi keyboard, tampilan seluler, publikasi draf, pergantian peran, profil, literasi, dan audit axe terhadap halaman inti. Tes API mencakup isolasi kelas, persetujuan wali, tinjauan AI, sensor PII, hasil latihan, PPI, dan cache suara.
+
+Setelah memperbarui kurikulum, bangun ulang katalog animasi dengan `python scripts/build_animation_catalog.py` dari akar proyek.
 
 Untuk membangun demo tab yang mandiri, jalankan `python scripts/prepare_demo.py`, `python scripts/bundle_source.py`, lalu `VITE_BROWSER_DEMO=1 npm run build --prefix frontend`. Langkah persiapan mengunduh runtime Pyodide dan dependensi terpilih. Untuk menguji build demo, gunakan `BROWSER_BUILD_DIR=/path/absolut/ke/dist npm run test:e2e` dari direktori frontend.
 

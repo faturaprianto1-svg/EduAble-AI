@@ -58,9 +58,9 @@ def endpoint(entry):
     async def handler(request: Request):
         try:
             body = (
-                await request.json()
-                if request.method != "GET" and await request.body()
-                else {}
+                dict(request.query_params)
+                if request.method == "GET"
+                else (await request.json() if await request.body() else {})
             )
         except ValueError:
             raise Problem(422, "JSON tidak valid.")

@@ -1,16 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Play, Pause, RotateCcw, AudioLines } from "lucide-react";
-import samples from "../services/sampleAudio.json";
-import { api, blobURL } from "../services/api";
+import { resolveQuestionNarration, releaseNarrationSource } from "../services/questionNarration";
 import {
-  DEFAULT_FEMALE_TTS_VOICE,
+  claimAudioFocus,
+  registerAudioPauseListener,
+  releaseAudioFocus,
+} from "../services/audioController";
+import {
   createFemaleUtterance,
+  isCanceledSpeechError,
   loadSpeechVoices,
   parseCaptionSegments,
   pickFemaleIndonesianVoice,
+  splitSpeechSegments,
 } from "../services/speechVoice";
 import { usePrefs } from "../context/AccessibilityContext";
 import { Notice } from "./ui";
+
+type PlayerState = "idle" | "loading" | "playing" | "paused";
+type PlaybackMode = "none" | "audio" | "speech";
+
+function detachAudioListeners(el: HTMLAudioElement | null) {
+  if (!el) return;
+  el.onended = null;
+  el.onerror = null;
+  el.ontimeupdate = null;
+}
 
 export function TtsAudioPlayer({
   text,
@@ -24,109 +39,262 @@ export function TtsAudioPlayer({
   compact?: boolean;
 }) {
   const { p, save } = usePrefs(),
-    [state, set] = useState("idle"),
-    [err, error] = useState("");
-  const audio = useRef<HTMLAudioElement | null>(null),
-    speech = useRef<SpeechSynthesisUtterance | null>(null),
-    url = useRef(""),
-    generation = useRef(0);
-  function stop() {
-    generation.current++;
-    if (audio.current) {
-      audio.current.pause();
-      audio.current = null;
-    }
-    if (speech.current) {
-      speech.current.onend = null;
-      speech.current.onerror = null;
+    [state, setState] = useState<PlayerState>("idle"),
+    [err, setErr] = useState(""),
+    [note, setNote] = useState("");
+  const ownerId = useId();
+  const audioRef = useRef<HTMLAudioElement | null>(null),
+    speechRef = useRef<SpeechSynthesisUtterance | null>(null),
+    voiceRef = useRef<SpeechSynthesisVoice | null>(null),
+    blobUrlRef = useRef(""),
+    generationRef = useRef(0),
+    pausedRef = useRef(false),
+    modeRef = useRef<PlaybackMode>("none"),
+    segmentIdxRef = useRef(0),
+    pausedAtRef = useRef(0),
+    stateRef = useRef<PlayerState>("idle");
+
+  const segments = useMemo(() => splitSpeechSegments(text), [text]);
+
+  function setStatus(next: PlayerState) {
+    stateRef.current = next;
+    setState(next);
+  }
+
+  function clearSpeechHardware() {
+    if (!speechRef.current) return;
+    speechRef.current.onend = null;
+    speechRef.current.onerror = null;
+    speechRef.current = null;
+    try {
       window.speechSynthesis?.cancel();
-      speech.current = null;
-    }
-    if (url.current) {
-      URL.revokeObjectURL(url.current);
-      url.current = "";
+    } catch {
+      // Ignore missing speechSynthesis support.
     }
   }
+
+  function hardStop(resetPosition = true) {
+    generationRef.current++;
+    pausedRef.current = false;
+    if (audioRef.current) {
+      detachAudioListeners(audioRef.current);
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    clearSpeechHardware();
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = "";
+    }
+    modeRef.current = "none";
+    if (resetPosition) {
+      segmentIdxRef.current = 0;
+      pausedAtRef.current = 0;
+      setNote("");
+    }
+    releaseAudioFocus(ownerId);
+    setStatus("idle");
+  }
+
+  function pauseCurrent() {
+    const curState = stateRef.current;
+    if (curState === "loading") {
+      hardStop(true);
+      return;
+    }
+    if (curState !== "playing") return;
+    generationRef.current++;
+    pausedRef.current = true;
+    releaseAudioFocus(ownerId);
+    if (modeRef.current === "audio" && audioRef.current) {
+      pausedAtRef.current = audioRef.current.currentTime;
+      audioRef.current.pause();
+      setNote("");
+      setStatus("paused");
+      return;
+    }
+    if (modeRef.current === "speech") {
+      clearSpeechHardware();
+      if (segments.length > 1) {
+        setNote(
+          `Dijeda di kalimat ${segmentIdxRef.current + 1} dari ${segments.length}. Lanjutkan memutar dari awal kalimat aktif.`,
+        );
+      } else {
+        setNote("Dijeda. Tekan Lanjutkan untuk memutar dari awal kalimat.");
+      }
+      setStatus("paused");
+      return;
+    }
+    hardStop(true);
+  }
+
   useEffect(() => {
-    stop();
-    set("idle");
-    error("");
-    return stop;
+    hardStop(true);
+    setErr("");
+    return () => {
+      hardStop(true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, p.speech_rate]);
-  function browserPlay(voice: SpeechSynthesisVoice | null) {
-    if (!window.speechSynthesis)
-      throw Error("Pembaca suara perangkat belum tersedia.");
-    const utterance = createFemaleUtterance(text, p.speech_rate, voice);
-    speech.current = utterance;
-    utterance.onend = () => set("idle");
-    utterance.onerror = () => {
-      set("idle");
-      error(
+
+  function speakFrom(index: number, ticket: number) {
+    if (ticket !== generationRef.current || pausedRef.current) return;
+    if (!window.speechSynthesis) {
+      hardStop(true);
+      setErr("Pembaca suara perangkat belum tersedia.");
+      return;
+    }
+    if (index >= segments.length) {
+      hardStop(true);
+      return;
+    }
+    segmentIdxRef.current = index;
+    modeRef.current = "speech";
+    const utterance = createFemaleUtterance(
+      segments[index],
+      p.speech_rate,
+      voiceRef.current,
+    );
+    speechRef.current = utterance;
+    utterance.onend = () => {
+      if (ticket !== generationRef.current || pausedRef.current) return;
+      speakFrom(index + 1, ticket);
+    };
+    utterance.onerror = (ev: Event) => {
+      if (
+        isCanceledSpeechError(ev) ||
+        ticket !== generationRef.current ||
+        pausedRef.current
+      ) {
+        return;
+      }
+      hardStop(true);
+      setErr(
         "Suara gagal diputar. Periksa suara Bahasa Indonesia pada perangkat.",
       );
     };
     window.speechSynthesis.speak(utterance);
-    set("playing");
   }
+
+  async function startAudioElement(
+    src: string,
+    ticket: number,
+    revokeOnCleanup = false,
+  ) {
+    if (ticket !== generationRef.current || pausedRef.current) {
+      if (revokeOnCleanup) URL.revokeObjectURL(src);
+      return;
+    }
+    if (revokeOnCleanup) blobUrlRef.current = src;
+    const el = new Audio(src);
+    el.playbackRate = p.speech_rate;
+    el.onended = () => {
+      if (ticket !== generationRef.current || pausedRef.current) return;
+      hardStop(true);
+    };
+    el.onerror = () => {
+      if (ticket !== generationRef.current || pausedRef.current) return;
+      hardStop(true);
+      setErr("Audio belum tersedia.");
+    };
+    audioRef.current = el;
+    modeRef.current = "audio";
+    pausedAtRef.current = 0;
+    await el.play();
+    if (ticket !== generationRef.current || pausedRef.current) {
+      detachAudioListeners(el);
+      el.pause();
+      if (audioRef.current === el) audioRef.current = null;
+      return;
+    }
+    setNote("");
+    setStatus("playing");
+  }
+
+  async function resumePlayback() {
+    if (stateRef.current !== "paused") return;
+    claimAudioFocus(ownerId, pauseCurrent);
+    pausedRef.current = false;
+    setErr("");
+    setNote("");
+    const ticket = ++generationRef.current;
+
+    if (modeRef.current === "audio" && audioRef.current) {
+      const el = audioRef.current;
+      el.playbackRate = p.speech_rate;
+      if (
+        Number.isFinite(pausedAtRef.current) &&
+        Math.abs(el.currentTime - pausedAtRef.current) > 0.05
+      ) {
+        el.currentTime = pausedAtRef.current;
+      }
+      setStatus("playing");
+      await el.play();
+      if (ticket !== generationRef.current || pausedRef.current) {
+        el.pause();
+        return;
+      }
+      return;
+    }
+
+    if (modeRef.current === "speech") {
+      setStatus("playing");
+      speakFrom(segmentIdxRef.current, ticket);
+      return;
+    }
+
+    await play(true);
+  }
+
   async function play(restart = false) {
-    error("");
+    setErr("");
     try {
-      if (!restart && state === "playing") {
-        if (audio.current) audio.current.pause();
-        else window.speechSynthesis.pause();
-        set("paused");
+      if (!restart && stateRef.current === "loading") {
+        hardStop(true);
         return;
       }
-      if (!restart && state === "paused") {
-        if (audio.current) await audio.current.play();
-        else window.speechSynthesis.resume();
-        set("playing");
+      if (!restart && stateRef.current === "playing") {
+        pauseCurrent();
         return;
       }
-      stop();
-      const ticket = generation.current;
-      set("loading");
-      const data = await api("/tts/synthesize", "POST", {
-        text,
-        material_id: mid,
-        speed: p.speech_rate,
-        voice: DEFAULT_FEMALE_TTS_VOICE,
-        lang_code: "id-ID",
-      });
-      if (ticket !== generation.current) return;
-      const example = (samples as Record<string, string>)[text];
-      if (data.provider === "browser") {
-        const voices = await loadSpeechVoices();
-        if (ticket !== generation.current) return;
-        const femaleVoice = pickFemaleIndonesianVoice(voices);
-        if (!femaleVoice && example) {
-          const el = new Audio(example);
-          audio.current = el;
-          el.playbackRate = p.speech_rate;
-          el.onended = () => set("idle");
-          await el.play();
-          set("playing");
-        } else {
-          browserPlay(femaleVoice);
-        }
+      if (!restart && stateRef.current === "paused") {
+        await resumePlayback();
+        return;
+      }
+
+      hardStop(true);
+      claimAudioFocus(ownerId, pauseCurrent);
+      pausedRef.current = false;
+      const ticket = ++generationRef.current;
+      setStatus("loading");
+
+      let source;
+      try {
+        source = await resolveQuestionNarration(text, p.speech_rate, mid);
+      } catch (error) {
+        if (ticket !== generationRef.current || pausedRef.current) return;
+        throw error;
+      }
+      if (ticket !== generationRef.current || pausedRef.current) {
+        releaseNarrationSource(source);
+        return;
+      }
+      if (source.kind === "audio") {
+        await startAudioElement(source.url, ticket, source.url.startsWith("blob:"));
       } else {
-        const src = await blobURL(data.audio_url);
-        if (ticket !== generation.current) {
-          URL.revokeObjectURL(src);
-          return;
-        }
-        url.current = src;
-        const el = new Audio(src);
-        audio.current = el;
-        el.onended = () => set("idle");
-        await el.play();
-        set("playing");
+        voiceRef.current = source.voice;
+        setNote("");
+        setStatus("playing");
+        speakFrom(0, ticket);
       }
     } catch (e) {
-      set("idle");
-      error(e instanceof Error ? e.message : "Audio belum tersedia.");
+      if (!pausedRef.current) {
+        hardStop(true);
+        setErr(e instanceof Error ? e.message : "Audio belum tersedia.");
+      }
     }
   }
+
   return (
     <div className={"tts " + (compact ? "compact" : "")}>
       <div className="tts-row">
@@ -136,22 +304,24 @@ export function TtsAudioPlayer({
           </span>
         )}
         <button
+          type="button"
           className="secondary"
-          disabled={state === "loading"}
-          onClick={() => play()}
+          onClick={() => void play()}
         >
           {state === "playing" ? <Pause /> : <Play />}
           {state === "playing"
             ? "Jeda"
-            : state === "paused"
-              ? "Lanjutkan"
-              : label}
+            : state === "loading"
+              ? "Batal"
+              : state === "paused"
+                ? "Lanjutkan"
+                : label}
         </button>
         <button
+          type="button"
           className="icon-btn"
           aria-label={"Ulangi " + label.toLowerCase()}
-          onClick={() => play(true)}
-          disabled={state === "loading"}
+          onClick={() => void play(true)}
         >
           <RotateCcw />
         </button>
@@ -162,7 +332,7 @@ export function TtsAudioPlayer({
               value={p.speech_rate}
               onChange={(e) =>
                 save({ ...p, speech_rate: Number(e.target.value) }).catch((x) =>
-                  error(x.message),
+                  setErr(x.message),
                 )
               }
             >
@@ -178,7 +348,7 @@ export function TtsAudioPlayer({
         )}
       </div>
       <span role="status" className="sub">
-        {state === "loading" ? "Menyiapkan audio…" : ""}
+        {state === "loading" ? "Menyiapkan audio…" : note}
       </span>
       <Notice error>{err}</Notice>
     </div>
@@ -197,122 +367,261 @@ export function TeacherNarrationPlayer({
   onTimeChange?: (time: number) => void;
 }) {
   const { p } = usePrefs(),
-    [state, set] = useState("idle"),
-    [err, error] = useState("");
-  const audio = useRef<HTMLAudioElement | null>(null),
-    speech = useRef<SpeechSynthesisUtterance | null>(null),
-    generation = useRef(0);
+    [state, setState] = useState<PlayerState>("idle"),
+    [err, setErr] = useState(""),
+    [note, setNote] = useState("");
+  const ownerId = useId();
+  const audioRef = useRef<HTMLAudioElement | null>(null),
+    speechRef = useRef<SpeechSynthesisUtterance | null>(null),
+    voiceRef = useRef<SpeechSynthesisVoice | null>(null),
+    generationRef = useRef(0),
+    pausedRef = useRef(false),
+    modeRef = useRef<PlaybackMode>("none"),
+    segmentIdxRef = useRef(0),
+    pausedAtRef = useRef(0),
+    stateRef = useRef<PlayerState>("idle");
 
-  const segments = parseCaptionSegments(caption);
+  const segments = useMemo(() => parseCaptionSegments(caption), [caption]);
 
-  function stop() {
-    generation.current++;
-    if (audio.current) {
-      audio.current.pause();
-      audio.current = null;
-    }
-    if (speech.current) {
-      speech.current.onend = null;
-      speech.current.onerror = null;
+  function setStatus(next: PlayerState) {
+    stateRef.current = next;
+    setState(next);
+  }
+
+  function clearSpeechHardware() {
+    if (!speechRef.current) return;
+    speechRef.current.onend = null;
+    speechRef.current.onerror = null;
+    speechRef.current = null;
+    try {
       window.speechSynthesis?.cancel();
-      speech.current = null;
+    } catch {
+      // Ignore environments without speechSynthesis.
     }
   }
 
-  useEffect(() => {
-    stop();
-    set("idle");
-    error("");
-    onTimeChange?.(0);
-    return stop;
-  }, [caption, p.speech_rate]);
+  function hardStop(resetPosition = true) {
+    generationRef.current++;
+    pausedRef.current = false;
+    if (audioRef.current) {
+      detachAudioListeners(audioRef.current);
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    clearSpeechHardware();
+    modeRef.current = "none";
+    if (resetPosition) {
+      segmentIdxRef.current = 0;
+      pausedAtRef.current = 0;
+      setNote("");
+      onTimeChange?.(0);
+    }
+    releaseAudioFocus(ownerId);
+    setStatus("idle");
+  }
 
-  function speakSegment(
-    index: number,
-    voice: SpeechSynthesisVoice | null,
-    ticket: number,
-  ) {
-    if (ticket !== generation.current) return;
-    if (index >= segments.length) {
-      speech.current = null;
-      set("idle");
+  function pauseCurrent() {
+    const curState = stateRef.current;
+    if (curState === "loading") {
+      hardStop(true);
       return;
     }
+    if (curState !== "playing") return;
+    generationRef.current++;
+    pausedRef.current = true;
+    releaseAudioFocus(ownerId);
+
+    if (modeRef.current === "audio" && audioRef.current) {
+      pausedAtRef.current = audioRef.current.currentTime;
+      audioRef.current.pause();
+      onTimeChange?.(pausedAtRef.current);
+      setNote("");
+      setStatus("paused");
+      return;
+    }
+    if (modeRef.current === "speech") {
+      clearSpeechHardware();
+      if (segments.length) {
+        onTimeChange?.(segments[segmentIdxRef.current].start + 0.01);
+        setNote(
+          `Dijeda di segmen ${segmentIdxRef.current + 1} dari ${segments.length}. Lanjutkan memutar dari awal segmen aktif.`,
+        );
+      }
+      setStatus("paused");
+      return;
+    }
+    hardStop(true);
+  }
+
+  useEffect(() => {
+    hardStop(true);
+    setErr("");
+    return () => {
+      hardStop(true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caption, p.speech_rate]);
+
+  function speakSegment(index: number, ticket: number) {
+    if (ticket !== generationRef.current || pausedRef.current) return;
+    if (!window.speechSynthesis) {
+      hardStop(true);
+      setErr("Pembaca suara perangkat belum tersedia.");
+      return;
+    }
+    if (index >= segments.length) {
+      hardStop(true);
+      return;
+    }
+    segmentIdxRef.current = index;
+    modeRef.current = "speech";
     const segment = segments[index];
     onTimeChange?.(segment.start + 0.01);
-    const utterance = createFemaleUtterance(segment.text, p.speech_rate, voice);
-    speech.current = utterance;
-    utterance.onend = () => speakSegment(index + 1, voice, ticket);
-    utterance.onerror = () => {
-      if (ticket !== generation.current) return;
-      speech.current = null;
-      set("idle");
-      error(
+    const utterance = createFemaleUtterance(
+      segment.text,
+      p.speech_rate,
+      voiceRef.current,
+    );
+    speechRef.current = utterance;
+    utterance.onend = () => {
+      if (ticket !== generationRef.current || pausedRef.current) return;
+      speakSegment(index + 1, ticket);
+    };
+    utterance.onerror = (ev: Event) => {
+      if (
+        isCanceledSpeechError(ev) ||
+        ticket !== generationRef.current ||
+        pausedRef.current
+      ) {
+        return;
+      }
+      hardStop(true);
+      setErr(
         "Suara gagal diputar. Periksa suara Bahasa Indonesia pada perangkat.",
       );
     };
     window.speechSynthesis.speak(utterance);
   }
 
+  async function startFallbackAudio(url: string, ticket: number) {
+    if (ticket !== generationRef.current || pausedRef.current) return;
+    const el = new Audio(url);
+    el.playbackRate = p.speech_rate;
+    el.ontimeupdate = () => {
+      if (ticket === generationRef.current && !pausedRef.current) {
+        pausedAtRef.current = el.currentTime;
+        onTimeChange?.(el.currentTime);
+      }
+    };
+    el.onended = () => {
+      if (ticket !== generationRef.current || pausedRef.current) return;
+      hardStop(true);
+    };
+    el.onerror = () => {
+      if (ticket !== generationRef.current || pausedRef.current) return;
+      hardStop(true);
+      setErr("Rekaman belum tersedia.");
+    };
+    audioRef.current = el;
+    modeRef.current = "audio";
+    pausedAtRef.current = 0;
+    await el.play();
+    if (ticket !== generationRef.current || pausedRef.current) {
+      detachAudioListeners(el);
+      el.pause();
+      if (audioRef.current === el) audioRef.current = null;
+      return;
+    }
+    setNote("");
+    setStatus("playing");
+  }
+
+  async function resumePlayback() {
+    if (stateRef.current !== "paused") return;
+    claimAudioFocus(ownerId, pauseCurrent);
+    pausedRef.current = false;
+    setErr("");
+    setNote("");
+    const ticket = ++generationRef.current;
+
+    if (modeRef.current === "audio" && audioRef.current) {
+      const el = audioRef.current;
+      el.playbackRate = p.speech_rate;
+      if (
+        Number.isFinite(pausedAtRef.current) &&
+        Math.abs(el.currentTime - pausedAtRef.current) > 0.05
+      ) {
+        el.currentTime = pausedAtRef.current;
+      }
+      setStatus("playing");
+      await el.play();
+      if (ticket !== generationRef.current || pausedRef.current) {
+        el.pause();
+        return;
+      }
+      return;
+    }
+
+    if (modeRef.current === "speech") {
+      setStatus("playing");
+      speakSegment(segmentIdxRef.current, ticket);
+      return;
+    }
+
+    await play(true);
+  }
+
   async function play(restart = false) {
-    error("");
+    setErr("");
     try {
-      if (!restart && state === "playing") {
-        if (audio.current) audio.current.pause();
-        else window.speechSynthesis.pause();
-        set("paused");
+      if (!restart && stateRef.current === "loading") {
+        hardStop(true);
         return;
       }
-      if (!restart && state === "paused") {
-        if (audio.current) await audio.current.play();
-        else window.speechSynthesis.resume();
-        set("playing");
+      if (!restart && stateRef.current === "playing") {
+        pauseCurrent();
         return;
       }
-      stop();
-      const ticket = generation.current;
+      if (!restart && stateRef.current === "paused") {
+        await resumePlayback();
+        return;
+      }
+
+      hardStop(true);
+      claimAudioFocus(ownerId, pauseCurrent);
+      pausedRef.current = false;
+      const ticket = ++generationRef.current;
+
       if (!segments.length) {
         if (!fallbackUrl) throw Error("Rekaman belum tersedia.");
-        const el = new Audio(fallbackUrl);
-        audio.current = el;
-        el.playbackRate = p.speech_rate;
-        el.ontimeupdate = () => onTimeChange?.(el.currentTime);
-        el.onended = () => set("idle");
-        await el.play();
-        set("playing");
+        await startFallbackAudio(fallbackUrl, ticket);
         return;
       }
       if (!window.speechSynthesis) {
-        if (!fallbackUrl)
+        if (!fallbackUrl) {
           throw Error("Pembaca suara perangkat belum tersedia.");
-        const el = new Audio(fallbackUrl);
-        audio.current = el;
-        el.playbackRate = p.speech_rate;
-        el.ontimeupdate = () => onTimeChange?.(el.currentTime);
-        el.onended = () => set("idle");
-        await el.play();
-        set("playing");
+        }
+        await startFallbackAudio(fallbackUrl, ticket);
         return;
       }
-      set("loading");
+
+      setStatus("loading");
       const voices = await loadSpeechVoices();
-      if (ticket !== generation.current) return;
+      if (ticket !== generationRef.current || pausedRef.current) return;
       const femaleVoice = pickFemaleIndonesianVoice(voices);
+      voiceRef.current = femaleVoice;
       if (!femaleVoice && fallbackUrl) {
-        const el = new Audio(fallbackUrl);
-        audio.current = el;
-        el.playbackRate = p.speech_rate;
-        el.ontimeupdate = () => onTimeChange?.(el.currentTime);
-        el.onended = () => set("idle");
-        await el.play();
-        set("playing");
+        await startFallbackAudio(fallbackUrl, ticket);
         return;
       }
-      set("playing");
-      speakSegment(0, femaleVoice, ticket);
+      setNote("");
+      setStatus("playing");
+      speakSegment(0, ticket);
     } catch (e) {
-      set("idle");
-      error(e instanceof Error ? e.message : "Audio belum tersedia.");
+      if (!pausedRef.current) {
+        hardStop(true);
+        setErr(e instanceof Error ? e.message : "Audio belum tersedia.");
+      }
     }
   }
 
@@ -322,30 +631,75 @@ export function TeacherNarrationPlayer({
         <button
           type="button"
           className="secondary"
-          disabled={state === "loading"}
-          onClick={() => play()}
+          onClick={() => void play()}
         >
           {state === "playing" ? <Pause /> : <Play />}
           {state === "playing"
             ? "Jeda"
-            : state === "paused"
-              ? "Lanjutkan"
-              : label}
+            : state === "loading"
+              ? "Batal"
+              : state === "paused"
+                ? "Lanjutkan"
+                : label}
         </button>
         <button
           type="button"
           className="icon-btn"
           aria-label={"Ulangi " + label.toLowerCase()}
-          onClick={() => play(true)}
-          disabled={state === "loading"}
+          onClick={() => void play(true)}
         >
           <RotateCcw />
         </button>
       </div>
       <span role="status" className="sub">
-        {state === "loading" ? "Menyiapkan audio…" : ""}
+        {state === "loading" ? "Menyiapkan audio…" : note}
       </span>
       <Notice error>{err}</Notice>
     </div>
+  );
+}
+
+export function SyncedNativeAudio({
+  src,
+  ariaLabel,
+  onTimeUpdate,
+}: {
+  src: string;
+  ariaLabel: string;
+  onTimeUpdate?: (time: number) => void;
+}) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const ownerId = useId();
+
+  useEffect(() => {
+    const unregister = registerAudioPauseListener(() => {
+      if (ref.current && !ref.current.paused) {
+        ref.current.pause();
+      }
+    });
+    return () => {
+      unregister();
+      releaseAudioFocus(ownerId);
+      if (ref.current && !ref.current.paused) {
+        ref.current.pause();
+      }
+    };
+  }, [ownerId]);
+
+  return (
+    <audio
+      ref={ref}
+      controls
+      src={src}
+      aria-label={ariaLabel}
+      onPlay={() =>
+        claimAudioFocus(ownerId, () => {
+          if (ref.current && !ref.current.paused) ref.current.pause();
+        })
+      }
+      onPause={() => releaseAudioFocus(ownerId)}
+      onEnded={() => releaseAudioFocus(ownerId)}
+      onTimeUpdate={(e) => onTimeUpdate?.(e.currentTarget.currentTime)}
+    />
   );
 }

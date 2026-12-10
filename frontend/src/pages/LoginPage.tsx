@@ -1,6 +1,9 @@
+import { AnimationLibrary } from "../components/animated/AnimatedLesson";
+import { pauseAllEduableAudio } from "../services/audioController";
 import { useEffect, useRef, useState } from "react";
 import {
   Accessibility,
+  Clapperboard,
   ArrowRight,
   AudioLines,
   BookOpen,
@@ -50,8 +53,8 @@ const roleCards: Array<{
 
 const playHighlights = [
   {
-    title: "Pembaca Suara",
-    desc: "Dengarkan isi materi, deskripsi gambar, dan soal latihan sesuai kecepatan favoritmu.",
+    title: "Video Generate & Suara",
+    desc: "Ubah materi menjadi video HD lengkap dengan sulih suara Bahasa Indonesia, takarir, dan unduhan.",
     icon: AudioLines,
     color: "lilac",
   },
@@ -93,6 +96,10 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
   useEffect(() => {
     document.title = "EduAble AI · Ruang belajar inklusif";
   }, []);
+
+  useEffect(() => {
+    if (modal) pauseAllEduableAudio();
+  }, [modal]);
 
   function openAuth(
     mode: "login" | "register",
@@ -152,6 +159,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
           <div className="hero-deco" aria-hidden="true">
             <span className="hero-blob hero-blob-one" />
             <span className="hero-blob hero-blob-two" />
+            <span className="hero-blob hero-blob-three" />
           </div>
           <div className="hero-copy">
             <div className="hero-tag">
@@ -167,8 +175,8 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
             </h1>
             <p>
               Ruang belajar inklusif khusus siswa SD dan SMP untuk membaca,
-              mendengar, dan memahami materi dengan nyaman. Buat akun anonim
-              sebentar untuk langsung mulai.
+              mendengar, menonton video konsep, dan memahami materi dengan
+              nyaman. Buat akun anonim sebentar untuk langsung mulai.
             </p>
             <div className="actions">
               <button
@@ -182,17 +190,24 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
               </button>
             </div>
             <div className="hero-tools">
-              <span className="tool-pill lilac">
-                <AudioLines />
-                Pembaca suara
-              </span>
+              <button
+                type="button"
+                className="edu-jump"
+                onClick={() => {
+                  const section = document.getElementById("sesi-animasi-title");
+                  section?.focus({ preventScroll: true });
+                  section?.scrollIntoView({ block: "start", behavior: "smooth" });
+                }}
+              >
+                <Clapperboard size={16} aria-hidden="true" /> Coba animasi
+                belajar
+              </button>
               <span className="tool-pill green">
-                <Captions />
-                Teks otomatis
+                <AudioLines size={15} aria-hidden="true" /> Sulih suara &amp;
+                takarir
               </span>
               <span className="tool-pill gold">
-                <Sparkles />
-                Latihan adaptif
+                <Sparkles size={15} aria-hidden="true" /> Kuis &amp; video HD
               </span>
             </div>
           </div>
@@ -203,8 +218,16 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
               height="912"
               alt="Dua siswa belajar bersama dengan buku Braille dan lingkaran pecahan berwarna."
             />
+            <div className="hero-float-card" aria-hidden="true">
+              <span className="hero-float-dot" />
+              <div>
+                <strong>Studio Video &amp; Suara Aktif</strong>
+                <small>Kelas 1–6 SD &amp; Kelas 7–9 SMP</small>
+              </div>
+            </div>
           </div>
         </section>
+        <AnimationLibrary />
         <section aria-labelledby="role-title" className="demo-area">
           <div className="section-title">
             <div>
@@ -247,7 +270,10 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
             aria-label="Fitur pembelajaran inklusif EduAble AI"
           >
             {playHighlights.map(({ title, desc, icon: Icon, color }) => (
-              <article className="highlight-card" key={title}>
+              <article
+                className={"highlight-card highlight-" + color}
+                key={title}
+              >
                 <span className={"tile-icon " + color} aria-hidden="true">
                   <Icon />
                 </span>

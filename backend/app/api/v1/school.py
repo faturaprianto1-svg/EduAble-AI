@@ -36,13 +36,14 @@ from app.services.llm.provider import complete
 def dashboard(c, u, b):
     cl = class_ids(c, u)
     issued = rows(c, materials, materials.c.class_id.in_(cl))
+    issued_modules = [x for x in issued if (x.get("activity_type") or "module") == "module"]
     students = roster_active(c, u)
     ids = [s["id"] for s in students]
     ps = rows(
         c,
         progress,
         progress.c.student_id.in_(ids),
-        progress.c.material_id.in_([x["id"] for x in issued]),
+        progress.c.material_id.in_([x["id"] for x in issued_modules]),
     )
     week = now() - timedelta(days=7)
     recent = [p for p in ps if p["updated_at"] >= week]
@@ -51,7 +52,7 @@ def dashboard(c, u, b):
         own = [p for p in ps if p["student_id"] == s["id"]]
         count = sum(
             1
-            for m in issued
+            for m in issued_modules
             if m["class_id"] == s["class_id"] and m["status"] == "approved"
         )
         bars.append(

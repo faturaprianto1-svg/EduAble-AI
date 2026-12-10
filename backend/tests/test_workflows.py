@@ -123,9 +123,10 @@ def test_quiz_recommendation_share_and_ppi(client):
     teacher = auth(client, "guru")
     parent = auth(client, "ortu")
     m = client.get(P + "/materials/1", headers=student).json()
-    assert len(m["questions"]) >= 10
+    assert len(m["questions"]) == 12
     assert all(len(x) == 2 and len(x[1]) == 4 for x in m["questions"])
-    wrong_answers = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+    bank = client.get(P + "/materials/1", headers=teacher).json()["questions"]
+    wrong_answers = [(q[2] + 1) % len(q[1]) for q in bank]
     assert (
         client.post(
             P + "/materials/1/quiz", headers=student, json={"answers": wrong_answers}
@@ -267,9 +268,13 @@ def test_approved_difficulty_and_stale_review(client):
         == 200
     )
     lesson = client.get(P + "/materials/1", headers=student).json()
-    assert lesson["reinforcement"] and len(lesson["questions"]) == 1
+    assert lesson["reinforcement"] and len(lesson["questions"]) == 12
+    teacher_lesson = client.get(P + "/materials/1", headers=teacher).json()
+    bank = [teacher_lesson["foundation_question"], *teacher_lesson["questions"]]
+    keys = {q[0]: q[2] for q in bank if q}
+    answers = [keys[q[0]] for q in lesson["questions"]]
     response = client.post(
-        P + "/materials/1/quiz", headers=student, json={"answers": [0]}
+        P + "/materials/1/quiz", headers=student, json={"answers": answers}
     )
     assert response.json()["score"] == 100
     m = client.get(P + "/materials/3", headers=teacher).json()

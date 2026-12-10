@@ -1,12 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-async function demo(p: Page, role: string, action: string) {
+async function loginAs(p: Page, username: string) {
   await p.goto("/");
-  await p
-    .locator("button.role-card")
-    .filter({ has: p.getByText(role, { exact: true }) })
-    .click();
-  await p.getByRole("button", { name: action, exact: true }).click();
+  await p.getByRole("button", { name: "Masuk ke akun" }).click();
+  await p.getByLabel("Username").fill(username);
+  await p.getByRole("textbox", { name: /Kata sandi/ }).fill("BelajarDemo!26");
+  await p.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(p.locator(".app-head")).toBeVisible({ timeout: 30000 });
 }
 async function audit(p: Page) {
@@ -35,9 +34,10 @@ test("Halaman masuk dan navigasi seluler", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 test("Guru, tinjauan draf, terbit, lalu siswa membaca", async ({ page }) => {
-  await demo(page, "Guru & GPK", "Masuk sebagai guru");
+  await loginAs(page, "guru");
   await expect(page.getByText("Ringkasan minggu ini")).toBeVisible();
   await audit(page);
+  await page.getByRole("link", { name: "Materi adaptif", exact: true }).click();
   await page.getByRole("link", { name: /Membandingkan Dua Pecahan/ }).click();
   await page
     .getByRole("textbox", { name: "Teks sederhana", exact: true })
@@ -45,19 +45,18 @@ test("Guru, tinjauan draf, terbit, lalu siswa membaca", async ({ page }) => {
   await page.getByRole("button", { name: /Setujui & publikasikan/ }).click();
   await expect(page.getByText(/Materi diterbitkan/)).toBeVisible();
   await page.getByRole("button", { name: "Keluar" }).click();
-  // Stay in this tab to preserve the browser-demo database.
-  await page
-    .locator("button.role-card")
-    .filter({ has: page.getByText("Siswa", { exact: true }) })
-    .click();
-  await page
-    .getByRole("button", { name: "Siswa dengan teks otomatis" })
-    .click();
+  await loginAs(page, "siswa.tunarungu");
+  await expect(
+    page.getByRole("heading", { name: "Pilih jenjang belajarmu terlebih dahulu" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Jenjang SD/ }).click();
+  await page.getByRole("button", { name: /Kelas 4/ }).click();
+  await page.getByRole("button", { name: /Matematika/ }).click();
+  await page.getByRole("link", { name: /Mengenal Pecahan Sederhana/ }).click();
   await expect(
     page.getByRole("heading", { name: "Mengenal Pecahan Sederhana" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Berikutnya" }).click();
-  await page.getByRole("link", { name: "Berikutnya" }).click();
+  await page.goto("/#belajar/11");
   await page
     .getByRole("button", { name: "Teks sederhana", exact: true })
     .click();
@@ -70,7 +69,8 @@ test("Guru, tinjauan draf, terbit, lalu siswa membaca", async ({ page }) => {
 test("Materi, profil dan literasi dapat digunakan via keyboard", async ({
   page,
 }) => {
-  await demo(page, "Siswa", "Siswa dengan teks otomatis");
+  await loginAs(page, "siswa.tunarungu");
+  await page.goto("/#belajar/1");
   await expect(
     page.getByRole("heading", { name: "Mengenal Pecahan Sederhana" }),
   ).toBeVisible();
@@ -81,7 +81,7 @@ test("Materi, profil dan literasi dapat digunakan via keyboard", async ({
   await page.getByLabel("Pertanyaanmu").fill("Apa itu pecahan?");
   await page.getByRole("button", { name: "Kirim pertanyaan" }).click();
   await expect(
-    page.getByText("Dijawab oleh Asisten EduAble (AI)"),
+    page.getByRole("button", { name: "Baca jawaban", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Profil aksesibilitas" }).click();
   await expect(page.getByText("Kontras tinggi", { exact: true })).toBeVisible();
@@ -93,18 +93,18 @@ test("Materi, profil dan literasi dapat digunakan via keyboard", async ({
   await page.getByRole("link", { name: "Literasi AI" }).click();
   await expect(page.getByRole("group", { name: /Tes awal/ })).toBeVisible();
   await audit(page);
-  await page.getByRole("radio", { name: "Pembaca suara", exact: true }).check();
+  await page.getByRole("radio", { name: /Pembaca suara/ }).check();
   await page.getByRole("button", { name: "Simpan jawaban" }).click();
   await expect(page.getByRole("group", { name: /Tes akhir/ })).toBeVisible();
-  await page.getByRole("radio", { name: "Pola", exact: true }).check();
+  await page.getByRole("radio", { name: /Pola/ }).check();
   await page.getByRole("button", { name: "Simpan jawaban" }).click();
-  await expect(page.getByText("Modul selesai")).toBeVisible();
+  await expect(page.getByText("Modul selesai", { exact: true })).toBeVisible();
 });
 
 test("PPI disetujui dan laporan hanya muncul setelah dibagikan", async ({
   page,
 }) => {
-  await demo(page, "Guru & GPK", "Masuk sebagai guru");
+  await loginAs(page, "guru");
   await page
     .getByRole("link", { name: "Rencana individual", exact: true })
     .click();
@@ -129,24 +129,14 @@ test("PPI disetujui dan laporan hanya muncul setelah dibagikan", async ({
     page.getByText(/Ringkasan dibagikan kepada wali Nara/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Keluar" }).click();
-  await page
-    .locator("button.role-card")
-    .filter({ has: page.getByText("Orang tua", { exact: true }) })
-    .click();
-  await page.getByRole("button", { name: "Masuk sebagai orang tua" }).click();
+  await loginAs(page, "ortu");
   await expect(
     page.getByText("Latihan pecahan sudah dikerjakan."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Tarik persetujuan" }).first().click();
   await expect(page.getByText("Menunggu persetujuan wali")).toBeVisible();
   await page.getByRole("button", { name: "Keluar" }).click();
-  await page
-    .locator("button.role-card")
-    .filter({ has: page.getByText("Siswa", { exact: true }) })
-    .click();
-  await page
-    .getByRole("button", { name: "Siswa dengan pembaca suara" })
-    .click();
+  await loginAs(page, "siswa.tunanetra");
   await expect(
     page.getByText("Persetujuan orang tua diperlukan.").first(),
   ).toBeVisible();

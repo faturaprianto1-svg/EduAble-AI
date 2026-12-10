@@ -1,3 +1,4 @@
+import { activeExerciseSet, MIN_MODULE_QUESTIONS, MAX_MODULE_QUESTIONS } from "./exerciseSet";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { ApiError, type Data, type User } from "./types";
 
@@ -123,10 +124,135 @@ function normalizeProfile(row: Data | null | undefined, userId: string | number)
   };
 }
 
+function validateQuestionsStrict(questions: unknown, requireBounds = false) {
+  if (!Array.isArray(questions) || questions.length > 20) {
+    throw new ApiError("Daftar soal tidak valid.", 422);
+  }
+  const seen = new Set<string>();
+  for (const q of questions) {
+    if (
+      !Array.isArray(q) ||
+      q.length < 3 ||
+      typeof q[0] !== "string" ||
+      !q[0].trim() ||
+      q[0].length > 500 ||
+      !Array.isArray(q[1]) ||
+      q[1].length < 2 ||
+      q[1].length > 6 ||
+      q[1].some((opt) => typeof opt !== "string" || !opt.trim() || opt.length > 300) ||
+      new Set(q[1].map((opt: string) => opt.trim().toLowerCase())).size !== q[1].length ||
+      typeof q[2] !== "number" ||
+      !Number.isInteger(q[2]) ||
+      q[2] < 0 ||
+      q[2] >= q[1].length
+    ) {
+      throw new ApiError("Soal latihan tidak valid atau kunci jawaban di luar opsi.", 422);
+    }
+    const stemKey = q[0].trim().toLowerCase();
+    if (seen.has(stemKey)) {
+      throw new ApiError("Tidak boleh ada soal identik dalam satu paket.", 422);
+    }
+    seen.add(stemKey);
+  }
+  if (requireBounds) {
+    if (questions.length < MIN_MODULE_QUESTIONS || questions.length > MAX_MODULE_QUESTIONS) {
+      throw new ApiError(`Bank soal memerlukan ${MIN_MODULE_QUESTIONS} sampai ${MAX_MODULE_QUESTIONS} soal.`, 422);
+    }
+  }
+}
+
+async function fetchAllPages<T = Data>(
+  buildQuery: (from: number, to: number) => any,
+): Promise<T[]> {
+  const pageSize = 1000;
+  const all: T[] = [];
+  for (let offset = 0; offset < 5000; offset += pageSize) {
+    const { data, error } = await buildQuery(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const chunk = (data || []) as T[];
+    all.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return all;
+}
+
+function formatLessonSummary(
+  row: Data,
+  isTeacher: boolean,
+  progressRow?: Data,
+  examRows?: Data[],
+): Data {
+  const out: Data = {
+    id: Number(row.id),
+    stable_key: row.stable_key || null,
+    curriculum_version: row.curriculum_version || "KM-2025.1",
+    level: row.level || (String(row.subject || "").toUpperCase().startsWith("SMP ") ? "SMP" : "SD"),
+    grade: row.grade ?? null,
+    subject_key: row.subject_key || "",
+    variant_key: row.variant_key || "default",
+    activity_type: row.activity_type || "module",
+    module_number: row.module_number ?? null,
+    exam_after_module: row.exam_after_module ?? null,
+    learning_objective: row.learning_objective || "",
+    cp_reference: row.cp_reference || "",
+    needs_mapping: Boolean(row.needs_mapping),
+    question_count: Number(row.question_count ?? 0),
+    class_id: 1,
+    teacher_id: row.teacher_id,
+    title: row.title,
+    subject: row.subject,
+    topic: row.topic,
+    status: row.status,
+    updated_at: row.updated_at,
+  };
+  if (!isTeacher) {
+    if (out.activity_type === "module") out.question_count = Math.min(MAX_MODULE_QUESTIONS, out.question_count);
+    if (out.activity_type === "uts" || out.activity_type === "uas") {
+      const sorted = [...(examRows || [])].sort((a, b) => (b.attempt_number || 0) - (a.attempt_number || 0));
+      const latest = sorted[0];
+      out.progress = latest
+        ? {
+            completion_pct: latest.score,
+            quiz_score: latest.score,
+            attempts: sorted.length,
+            recommendation: "",
+            weak_modules: latest.weak_modules || [],
+          }
+        : {};
+    } else {
+      out.progress = progressRow
+        ? {
+            completion_pct: progressRow.completion_pct,
+            quiz_score: progressRow.quiz_score,
+            attempts: progressRow.attempts,
+            recommendation:
+              progressRow.review_status === "approved"
+                ? progressRow.teacher_override || progressRow.recommended_next_step || ""
+                : "",
+          }
+        : {};
+    }
+  }
+  return out;
+}
+
 function formatLessonForTeacher(row: Data): Data {
   return {
     id: Number(row.id),
-    level: row.level,
+    stable_key: row.stable_key || null,
+    curriculum_version: row.curriculum_version || "KM-2025.1",
+    level: row.level || "SD",
+    grade: row.grade ?? null,
+    subject_key: row.subject_key || "",
+    variant_key: row.variant_key || "default",
+    activity_type: row.activity_type || "module",
+    module_number: row.module_number ?? null,
+    exam_after_module: row.exam_after_module ?? null,
+    learning_objective: row.learning_objective || "",
+    cp_reference: row.cp_reference || "",
+    worked_example: row.worked_example || "",
+    needs_mapping: Boolean(row.needs_mapping),
+    question_count: Number(row.question_count ?? (Array.isArray(row.questions) ? row.questions.length : 0)),
     class_id: 1,
     teacher_id: row.teacher_id,
     title: row.title,
@@ -144,17 +270,18 @@ function formatLessonForTeacher(row: Data): Data {
   };
 }
 
-function activeExerciseSet(row: Data, progressRow?: Data): { qs: any[][]; reinforcement: boolean } {
-  const rawQuestions = Array.isArray(row.questions) ? row.questions : [];
-  const foundationQ = Array.isArray(row.foundation_question) ? row.foundation_question : [];
-  if (progressRow?.approved_level === "foundation") {
-    const qs = foundationQ.length >= 2 ? [foundationQ] : rawQuestions.slice(0, 1);
-    return { qs, reinforcement: true };
+function assertValidLevelGrade(level: string, grade: number | null): void {
+  if (grade === null) return;
+  if (level === "SMP") {
+    if (!Number.isInteger(grade) || grade < 7 || grade > 9) {
+      throw new ApiError("Kelas SMP harus 7 sampai 9.", 422);
+    }
+  } else if (!Number.isInteger(grade) || grade < 1 || grade > 6) {
+    throw new ApiError("Kelas SD harus 1 sampai 6.", 422);
   }
-  return { qs: rawQuestions, reinforcement: false };
 }
 
-function formatLessonForStudent(row: Data, progressRow?: Data): Data {
+function formatLessonForStudent(row: Data, progressRow?: Data, examRows?: Data[]): Data {
   const rawAdaptations = Array.isArray(row.adaptations) ? row.adaptations : [];
   const adaptationMap: Record<string, string> = {};
   for (const r of rawAdaptations) {
@@ -162,33 +289,38 @@ function formatLessonForStudent(row: Data, progressRow?: Data): Data {
       adaptationMap[r.adaptation_type] = r.teacher_edited_output || r.ai_generated_output || "";
     }
   }
-  const { qs, reinforcement } = activeExerciseSet(row, progressRow);
+  const { qs, reinforcement } = activeExerciseSet(row, progressRow, false);
+  const summary = formatLessonSummary(row, false, progressRow, examRows);
   return {
-    id: Number(row.id),
-    level: row.level,
-    title: row.title,
-    subject: row.subject,
-    topic: row.topic,
+    ...summary,
+    worked_example: row.worked_example || "",
+    question_count: summary.activity_type === "module" ? qs.length : summary.question_count,
     original_content: row.original_content,
     media_urls: {
       image: row.image_url || "",
       audio: row.audio_url || "",
     },
-    status: row.status,
-    updated_at: row.updated_at,
     adaptations: adaptationMap,
     questions: qs.map((q) => q.slice(0, 2)),
+    main_questions: reinforcement ? activeExerciseSet(row, progressRow, true).qs.map(q => q.slice(0, 2)) : undefined,
     reinforcement,
-    progress: progressRow
-      ? {
-          completion_pct: progressRow.completion_pct,
-          attempts: progressRow.attempts,
-          recommendation:
-            progressRow.review_status === "approved"
-              ? progressRow.teacher_override || progressRow.recommended_next_step || ""
-              : "",
-        }
-      : {},
+    exam_history:
+      row.activity_type === "uts" || row.activity_type === "uas"
+        ? [...(examRows || [])]
+            .sort((a, b) => (b.attempt_number || 0) - (a.attempt_number || 0))
+            .map((h) => ({
+              id: Number(h.id),
+              attempt_number: h.attempt_number,
+              score: h.score,
+              weak_modules: h.weak_modules || [],
+              submitted_at: h.submitted_at,
+            }))
+        : undefined,
+    last_result:
+      progressRow?.last_result?.correct?.length === qs.length &&
+      Boolean(progressRow.last_result.reinforcement) === reinforcement
+        ? progressRow.last_result
+        : undefined,
   };
 }
 
@@ -277,12 +409,35 @@ export async function supabaseApi(
   method = "GET",
   body?: Data,
 ): Promise<any> {
+  const queryString = path.includes("?") ? path.slice(path.indexOf("?") + 1) : "";
+  const queryParams = new URLSearchParams(queryString);
   const cleanPath = path.split("?")[0];
   const m = method.toUpperCase();
 
   // --- Auth endpoints ---
   if (cleanPath === "/auth/me" && m === "GET") {
-    return requireUser();
+    const {
+      data: { session },
+      error: sessErr,
+    } = await sb().auth.getSession();
+    if (sessErr || !session?.user) {
+      throw new ApiError("Silakan masuk terlebih dahulu.", 401);
+    }
+    const { data: liveAuth, error: liveErr } = await sb().auth.getUser();
+    if (liveErr || !liveAuth?.user) {
+      await signoutSupabase();
+      throw new ApiError("Sesi akun sudah tidak aktif. Silakan masuk kembali.", 401);
+    }
+    const { data: account } = await sb()
+      .from("user_accounts")
+      .select("id, username, full_name, role")
+      .eq("id", liveAuth.user.id)
+      .maybeSingle();
+    if (!account) {
+      await signoutSupabase();
+      throw new ApiError("Akun tidak ditemukan. Silakan buat akun baru.", 401);
+    }
+    return normalizeUser(liveAuth.user, account);
   }
 
   if (cleanPath === "/auth/login" && m === "POST") {
@@ -356,23 +511,101 @@ export async function supabaseApi(
   const user = await requireUser();
   const isTeacher = user.role === "teacher" || user.role === "gpk";
 
-  if (cleanPath === "/materials" && m === "GET") {
-    let q = sb().from("lessons").select("*").order("id", { ascending: true });
-    if (!isTeacher) q = q.eq("status", "approved");
-    const { data: rows, error } = await q;
-    if (error) throw new ApiError("Gagal memuat daftar materi.", 500);
-    if (isTeacher) {
-      return (rows || []).map(formatLessonForTeacher);
+  if (cleanPath === "/matrix" && m === "GET") {
+    const [matrixRows, summaryLessons] = await Promise.all([
+      fetchAllPages((from, to) =>
+        sb().from("curriculum_matrix").select("*").order("id", { ascending: true }).range(from, to),
+      ),
+      fetchAllPages((from, to) =>
+        sb()
+          .from("lessons")
+          .select("id, curriculum_version, level, grade, subject_key, variant_key, activity_type, status, question_count")
+          .range(from, to),
+      ),
+    ]);
+    const stats = new Map<string, Data>();
+    for (const row of summaryLessons) {
+      const k = `${row.curriculum_version || "KM-2025.1"}|${row.level}|${row.grade ?? ""}|${row.subject_key || ""}|${row.variant_key || "default"}`;
+      const cur = stats.get(k) || {
+        published_modules: 0,
+        draft_modules: 0,
+        has_uts: false,
+        has_uas: false,
+        uts_published: false,
+        uas_published: false,
+        min_questions: null as number | null,
+        max_questions: null as number | null,
+      };
+      const qc = Number(row.question_count ?? 0);
+      if ((row.activity_type || "module") === "module") {
+        if (row.status === "approved") cur.published_modules += 1;
+        else cur.draft_modules += 1;
+        cur.min_questions = cur.min_questions === null ? qc : Math.min(cur.min_questions, qc);
+        cur.max_questions = cur.max_questions === null ? qc : Math.max(cur.max_questions, qc);
+      } else if (row.activity_type === "uts") {
+        cur.has_uts = true;
+        if (row.status === "approved") cur.uts_published = true;
+      } else if (row.activity_type === "uas") {
+        cur.has_uas = true;
+        if (row.status === "approved") cur.uas_published = true;
+      }
+      stats.set(k, cur);
     }
-    const { data: progRows } = await sb()
-      .from("learning_progress")
-      .select("*")
-      .eq("student_id", user.id);
+    return matrixRows.map((entry) => {
+      const k = `${entry.curriculum_version || "KM-2025.1"}|${entry.level}|${entry.grade ?? ""}|${entry.subject_key || ""}|${entry.variant_key || "default"}`;
+      return { ...entry, coverage: stats.get(k) || {} };
+    });
+  }
+
+  if (cleanPath === "/materials" && m === "GET") {
+    const levelFilter = queryParams.get("level");
+    const gradeFilter = queryParams.get("grade");
+    const subjectFilter = queryParams.get("subject_key");
+    const variantFilter = queryParams.get("variant_key");
+    const activityFilter = queryParams.get("activity_type");
+
+    const rows = await fetchAllPages((from, to) => {
+      let q = sb()
+        .from("lessons")
+        .select(
+          "id, teacher_id, stable_key, curriculum_version, level, grade, subject_key, variant_key, activity_type, module_number, exam_after_module, learning_objective, cp_reference, needs_mapping, question_count, title, subject, topic, status, updated_at",
+        )
+        .order("grade", { ascending: true, nullsFirst: false })
+        .order("module_number", { ascending: true, nullsFirst: false })
+        .order("id", { ascending: true })
+        .range(from, to);
+      if (!isTeacher) q = q.eq("status", "approved");
+      if (levelFilter) q = q.eq("level", levelFilter);
+      if (gradeFilter) q = q.eq("grade", Number(gradeFilter));
+      if (subjectFilter) q = q.eq("subject_key", subjectFilter);
+      if (variantFilter) q = q.eq("variant_key", variantFilter);
+      if (activityFilter) q = q.eq("activity_type", activityFilter);
+      return q;
+    }).catch(() => {
+      throw new ApiError("Gagal memuat daftar materi.", 500);
+    });
+
+    if (isTeacher) {
+      return rows.map((row) => formatLessonSummary(row, true));
+    }
+    const [{ data: progRows }, { data: examRows }] = await Promise.all([
+      sb().from("learning_progress").select("*").eq("student_id", user.id),
+      sb().from("exam_attempts").select("id, lesson_id, activity_type, score, attempt_number, weak_modules").eq("student_id", user.id),
+    ]);
     const progMap = new Map<number, Data>();
     for (const p of progRows || []) {
       progMap.set(Number(p.lesson_id), p);
     }
-    return (rows || []).map((row) => formatLessonForStudent(row, progMap.get(Number(row.id))));
+    const examMap = new Map<number, Data[]>();
+    for (const ex of examRows || []) {
+      const lid = Number(ex.lesson_id);
+      const arr = examMap.get(lid) || [];
+      arr.push(ex);
+      examMap.set(lid, arr);
+    }
+    return rows.map((row) =>
+      formatLessonSummary(row, false, progMap.get(Number(row.id)), examMap.get(Number(row.id))),
+    );
   }
 
   if (cleanPath === "/materials" && m === "POST") {
@@ -387,13 +620,37 @@ export async function supabaseApi(
         : rawSubject.toUpperCase().startsWith("SMP")
           ? "SMP"
           : "SD";
+    const gradeNum =
+      body?.grade !== undefined && body?.grade !== "" && body?.grade !== null
+        ? Number(body.grade)
+        : null;
+    assertValidLevelGrade(explicitLevel, gradeNum);
+    const activityType =
+      body?.activity_type === "uts" || body?.activity_type === "uas"
+        ? body.activity_type
+        : "module";
+    const modNum =
+      body?.module_number !== undefined && body?.module_number !== "" && body?.module_number !== null
+        ? Number(body.module_number)
+        : null;
+    const subjectKey = String(
+      body?.subject_key ||
+        rawSubject
+          .replace(/^(SD|SMP)\s*·\s*/i, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_"),
+    ).slice(0, 64);
+    const variantKey = String(body?.variant_key || "default").slice(0, 40);
+    const subjectPrefix = gradeNum ? `${explicitLevel} · Kelas ${gradeNum} · ` : `${explicitLevel} · `;
     const subject =
       rawSubject.toUpperCase().startsWith("SD ") || rawSubject.toUpperCase().startsWith("SMP ")
         ? rawSubject
-        : `${explicitLevel} · ${rawSubject}`;
+        : `${subjectPrefix}${rawSubject}`;
     if (!title || !rawSubject || !topic || !originalContent) {
       throw new ApiError("Lengkapi judul, mata pelajaran, topik, dan isi materi.", 422);
     }
+    const questions = Array.isArray(body?.questions) ? body.questions : [];
+    validateQuestionsStrict(questions, false);
     const imageUrl = typeof body?.image === "string" ? body.image : "";
     const audioUrl = typeof body?.audio === "string" ? body.audio : "";
     const transcript = typeof body?.transcript === "string" ? body.transcript.trim() : "";
@@ -436,12 +693,23 @@ export async function supabaseApi(
         review_status: "pending",
       });
     }
-    const questions = Array.isArray(body?.questions) ? body.questions : [];
     const { data: inserted, error } = await sb()
       .from("lessons")
       .insert({
         teacher_id: user.id,
+        curriculum_version: String(body?.curriculum_version || "KM-2025.1"),
         level: explicitLevel,
+        grade: gradeNum,
+        subject_key: subjectKey,
+        variant_key: variantKey,
+        activity_type: activityType,
+        module_number: modNum,
+        exam_after_module: activityType === "uts" ? 6 : activityType === "uas" ? 12 : null,
+        learning_objective: String(body?.learning_objective || "").trim(),
+        cp_reference: String(body?.cp_reference || "").trim(),
+        worked_example: String(body?.worked_example || "").trim(),
+        needs_mapping: gradeNum === null,
+        question_count: questions.length,
         title,
         subject,
         topic,
@@ -467,15 +735,24 @@ export async function supabaseApi(
     let q = sb().from("lessons").select("*").eq("id", mid);
     if (!isTeacher) q = q.eq("status", "approved");
     const { data: row, error } = await q.maybeSingle();
-    if (error || !row) throw new ApiError("Materi tidak tersedia.", 404);
+    if (error || !row) throw new ApiError("Materi tidak tersedia atau belum diterbitkan.", 404);
     if (isTeacher) return formatLessonForTeacher(row);
-    const { data: p } = await sb()
-      .from("learning_progress")
-      .select("*")
-      .eq("student_id", user.id)
-      .eq("lesson_id", mid)
-      .maybeSingle();
-    return formatLessonForStudent(row, p || undefined);
+    const [{ data: p }, { data: exRows }] = await Promise.all([
+      sb()
+        .from("learning_progress")
+        .select("*")
+        .eq("student_id", user.id)
+        .eq("lesson_id", mid)
+        .maybeSingle(),
+      row.activity_type === "uts" || row.activity_type === "uas"
+        ? sb()
+            .from("exam_attempts")
+            .select("*")
+            .eq("student_id", user.id)
+            .eq("lesson_id", mid)
+        : Promise.resolve({ data: [] as Data[] }),
+    ]);
+    return formatLessonForStudent(row, p || undefined, exRows || []);
   }
 
   match = cleanPath.match(/^\/materials\/(\d+)\/review$/);
@@ -497,6 +774,64 @@ export async function supabaseApi(
     }
     const changes = Array.isArray(body?.adaptations) ? body.adaptations : [];
     const publish = Boolean(body?.publish);
+    const nextLevel = body?.level === "SMP" ? "SMP" : body?.level === "SD" ? "SD" : row.level || "SD";
+    const nextGrade =
+      body?.grade === null || body?.grade === ""
+        ? null
+        : body?.grade !== undefined
+          ? Number(body.grade)
+          : row.grade ?? null;
+    assertValidLevelGrade(nextLevel, nextGrade);
+    const nextSubjectKey = String(body?.subject_key ?? row.subject_key ?? "").slice(0, 64);
+    const nextVariantKey = String(body?.variant_key ?? row.variant_key ?? "default").slice(0, 40);
+    const nextActivityType =
+      body?.activity_type === "uts" || body?.activity_type === "uas" || body?.activity_type === "module"
+        ? body.activity_type
+        : row.activity_type || "module";
+    const nextModNum =
+      body?.module_number === null || body?.module_number === ""
+        ? null
+        : body?.module_number !== undefined
+          ? Number(body.module_number)
+          : row.module_number ?? null;
+    const nextTitle = String(body?.title ?? row.title ?? "").trim();
+    const nextTopic = String(body?.topic ?? row.topic ?? "").trim();
+    const nextContent = String(body?.original_content ?? row.original_content ?? "").trim();
+    const nextQuestions = Array.isArray(body?.questions) ? body.questions : row.questions || [];
+
+    if (publish) {
+      if (!nextTitle || !nextTopic || !nextContent) {
+        throw new ApiError("Judul, topik, dan isi materi tidak boleh kosong saat terbit.", 422);
+      }
+      const needBounds =
+        nextQuestions.length > 0 ||
+        nextActivityType === "uts" ||
+        nextActivityType === "uas" ||
+        nextModNum !== null ||
+        nextGrade !== null;
+      validateQuestionsStrict(nextQuestions, needBounds);
+      if (nextGrade !== null && (nextModNum !== null || nextActivityType !== "module")) {
+        let dupQ = sb()
+          .from("lessons")
+          .select("id")
+          .neq("id", mid)
+          .eq("status", "approved")
+          .eq("curriculum_version", row.curriculum_version || "KM-2025.1")
+          .eq("level", nextLevel)
+          .eq("grade", nextGrade)
+          .eq("subject_key", nextSubjectKey)
+          .eq("variant_key", nextVariantKey)
+          .eq("activity_type", nextActivityType);
+        if (nextActivityType === "module" && nextModNum !== null) {
+          dupQ = dupQ.eq("module_number", nextModNum);
+        }
+        const { data: dups } = await dupQ;
+        if (dups && dups.length > 0) {
+          throw new ApiError("Urutan modul atau posisi ujian sudah terisi pada kelas dan pelajaran ini.", 409);
+        }
+      }
+    }
+
     const byId = new Map<number, Data>();
     for (const c of changes) {
       byId.set(Number(c.id), c);
@@ -513,9 +848,29 @@ export async function supabaseApi(
         review_status: publish && enabled ? "approved" : "pending",
       };
     });
+    const nextSubjectLabel =
+      body?.subject !== undefined
+        ? String(body.subject).trim()
+        : nextGrade && nextSubjectKey
+          ? `${nextLevel} · Kelas ${nextGrade} · ${nextSubjectKey.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase())}`
+          : row.subject;
     const { data: updated, error: updErr } = await sb()
       .from("lessons")
       .update({
+        level: nextLevel,
+        grade: nextGrade,
+        subject_key: nextSubjectKey,
+        variant_key: nextVariantKey,
+        activity_type: nextActivityType,
+        module_number: nextModNum,
+        exam_after_module: nextActivityType === "uts" ? 6 : nextActivityType === "uas" ? 12 : null,
+        title: nextTitle,
+        subject: nextSubjectLabel,
+        topic: nextTopic,
+        original_content: nextContent,
+        questions: nextQuestions,
+        question_count: nextQuestions.length,
+        needs_mapping: nextGrade === null,
         adaptations: nextAdaptations,
         status: publish ? "approved" : "draft_ai",
         updated_at: new Date().toISOString(),
@@ -533,6 +888,8 @@ export async function supabaseApi(
       throw new ApiError("Latihan ini khusus untuk siswa.", 403);
     }
     const mid = Number(match[1]);
+    const subId = String(body?.client_submission_id || "").trim().slice(0, 80);
+    const useMain = Boolean(body?.use_main);
     const { data: lessonRow, error: lErr } = await sb()
       .from("lessons")
       .select("*")
@@ -541,6 +898,7 @@ export async function supabaseApi(
       .maybeSingle();
     if (lErr || !lessonRow) throw new ApiError("Materi tidak tersedia.", 404);
 
+    const act = lessonRow.activity_type || "module";
     const { data: existingProg } = await sb()
       .from("learning_progress")
       .select("*")
@@ -548,7 +906,33 @@ export async function supabaseApi(
       .eq("lesson_id", mid)
       .maybeSingle();
 
-    const { qs, reinforcement } = activeExerciseSet(lessonRow, existingProg || undefined);
+    if (subId) {
+      if (act === "uts" || act === "uas") {
+        const { data: dupExam } = await sb()
+          .from("exam_attempts")
+          .select("*")
+          .eq("student_id", user.id)
+          .eq("lesson_id", mid)
+          .eq("client_submission_id", subId)
+          .maybeSingle();
+        if (dupExam) {
+          const allQs = Array.isArray(lessonRow.questions) ? lessonRow.questions : [];
+          return {
+            score: dupExam.score,
+            correct: dupExam.correct_flags,
+            attempts: dupExam.attempt_number,
+            attempt_id: Number(dupExam.id),
+            explanations: allQs.map((q: any[]) => (q.length > 3 ? q[3] : "")),
+            weak_modules: dupExam.weak_modules || [],
+            duplicate: true,
+          };
+        }
+      } else if (existingProg?.last_submission_id === subId && existingProg?.last_result?.score !== undefined) {
+        return { ...existingProg.last_result, duplicate: true };
+      }
+    }
+
+    const { qs, reinforcement } = activeExerciseSet(lessonRow, existingProg || undefined, useMain);
     const answers = body?.answers;
     if (
       !qs.length ||
@@ -561,8 +945,51 @@ export async function supabaseApi(
 
     const correct = qs.map((q, i) => answers[i] === q[2]);
     const score = Math.round((100 * correct.filter(Boolean).length) / qs.length);
-    const tries = (existingProg?.attempts ?? 0) + 1;
+    const explanations = qs.map((q) => (q.length > 3 ? String(q[3] || "") : ""));
+    const weakModules: number[] = [];
+    qs.forEach((q, i) => {
+      if (!correct[i] && q.length > 4 && typeof q[4] === "number" && !weakModules.includes(q[4])) {
+        weakModules.push(q[4]);
+      }
+    });
 
+    if (act === "uts" || act === "uas") {
+      const { data: prevExams } = await sb()
+        .from("exam_attempts")
+        .select("id")
+        .eq("student_id", user.id)
+        .eq("lesson_id", mid);
+      const attemptNo = (prevExams?.length ?? 0) + 1;
+      const clientSubKey = subId || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const { data: insertedExam, error: exErr } = await sb()
+        .from("exam_attempts")
+        .insert({
+          student_id: user.id,
+          lesson_id: mid,
+          activity_type: act,
+          client_submission_id: clientSubKey,
+          score,
+          answers,
+          correct_flags: correct,
+          weak_modules: weakModules,
+          attempt_number: attemptNo,
+        })
+        .select("id")
+        .single();
+      if (exErr) {
+        throw new ApiError("Gagal menyimpan hasil ujian ke database.", 500);
+      }
+      return {
+        score,
+        correct,
+        attempts: attemptNo,
+        attempt_id: Number(insertedExam.id),
+        explanations,
+        weak_modules: weakModules,
+      };
+    }
+
+    const tries = (existingProg?.attempts ?? 0) + 1;
     const { data: profRow } = await sb()
       .from("accessibility_profiles")
       .select("visual_settings")
@@ -581,6 +1008,14 @@ export async function supabaseApi(
       reinforcement ? Math.round(score / 2) : score,
       existingProg?.completion_pct ?? 0,
     );
+    const resultPayload = {
+      reinforcement,
+      score,
+      correct,
+      attempts: tries,
+      explanations,
+      weak_modules: weakModules,
+    };
 
     const payload = {
       quiz_score: score,
@@ -589,6 +1024,8 @@ export async function supabaseApi(
       recommended_next_step: suggestion,
       teacher_override: "",
       review_status: "pending",
+      last_submission_id: subId || null,
+      last_result: resultPayload,
       updated_at: new Date().toISOString(),
     };
     const writeRes = existingProg
@@ -599,7 +1036,7 @@ export async function supabaseApi(
     if (writeRes.error) {
       throw new ApiError("Gagal menyimpan nilai latihan ke database.", 500);
     }
-    return { score, correct, attempts: tries };
+    return resultPayload;
   }
 
   match = cleanPath.match(/^\/materials\/(\d+)\/assistant$/);
@@ -742,9 +1179,14 @@ export async function supabaseApi(
 
   if (cleanPath === "/dashboard" && m === "GET") {
     requireTeacher(user);
-    const [{ data: lessonsData }, { data: studentsData }, { data: progData }] =
+    const [lessonsData, { data: studentsData }, { data: progData }] =
       await Promise.all([
-        sb().from("lessons").select("id, title, subject, level, status, updated_at"),
+        fetchAllPages((from, to) =>
+          sb()
+            .from("lessons")
+            .select("id, title, subject, level, activity_type, status, updated_at")
+            .range(from, to),
+        ),
         sb()
           .from("user_accounts")
           .select("id, username, full_name, consent_active")
@@ -753,12 +1195,14 @@ export async function supabaseApi(
         sb().from("learning_progress").select("*"),
       ]);
     const issued = lessonsData || [];
+    const issuedModules = issued.filter((x) => (x.activity_type || "module") === "module");
+    const moduleIdSet = new Set(issuedModules.map((x) => Number(x.id)));
     const students = studentsData || [];
-    const ps = progData || [];
+    const ps = (progData || []).filter((p) => moduleIdSet.has(Number(p.lesson_id)));
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const recent = ps.filter((p) => new Date(p.updated_at).getTime() >= weekAgo);
     const approvedLessonCount = Math.max(
-      issued.filter((x) => x.status === "approved").length,
+      issuedModules.filter((x) => x.status === "approved").length,
       1,
     );
     const bars = students.map((s) => {

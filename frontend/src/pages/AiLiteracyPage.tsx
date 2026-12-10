@@ -110,7 +110,7 @@ export function AiLiteracyPage({ user }: { user: User }) {
                   });
                 }}
               >
-                <fieldset>
+                <fieldset className="practice-question">
                   <legend>
                     {pre ? "Tes awal" : "Tes akhir"} · {quiz[0]}
                   </legend>

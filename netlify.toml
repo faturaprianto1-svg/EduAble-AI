@@ -7,9 +7,10 @@
 [build.environment]
   NODE_VERSION = "22"
   PYTHON_VERSION = "3.12"
-  VITE_BROWSER_DEMO = "1"
+  VITE_BROWSER_DEMO = "0"
   VITE_SUPABASE_URL = "https://iltryqvrvnnmdtnkrigv.supabase.co"
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HHkYQi0HG24PMHoHj77H1g_KIqLUvik"
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_PUBLISHABLE_KEY"
 
 [[redirects]]
   from = "/*"

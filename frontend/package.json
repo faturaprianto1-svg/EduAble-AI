@@ -9,8 +9,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
     "@fontsource/bricolage-grotesque": "^5.2.0",
-    "@fontsource/dm-sans": "^5.2.0",
     "@supabase/supabase-js": "2.120.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",

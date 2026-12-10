@@ -11,11 +11,11 @@ with tempfile.TemporaryDirectory() as tmp:
     os.environ.update(
         STORAGE_DIR=tmp,
         DATABASE_URL="sqlite:///" + tmp + "/e2e.sqlite",
-        FRONTEND_DIST=str(root / "frontend/dist"),
         DEMO_MODE="1",
         TTS_PROVIDER="mock",
         LLM_API_KEY="",
     )
+    os.environ.setdefault("FRONTEND_DIST", str(root / "frontend/dist"))
     import uvicorn
     from app.db.models import engine, meta
     from app.db.seed import seed
