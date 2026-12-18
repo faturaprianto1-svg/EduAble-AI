@@ -32,6 +32,19 @@ test("Halaman masuk dan navigasi seluler", async ({ page }) => {
   await expect(page.getByLabel("Username")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await loginAs(page, "siswa.tunarungu");
+  await expect(
+    page.getByRole("heading", { name: "Pilih jenjang belajarmu" }),
+  ).toBeVisible();
+  const menu = page.getByRole("button", { name: "Menu navigasi" });
+  await menu.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Materi belajar" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
 });
 test("Guru, tinjauan draf, terbit, lalu siswa membaca", async ({ page }) => {
   await loginAs(page, "guru");

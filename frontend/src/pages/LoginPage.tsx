@@ -126,6 +126,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
           <div className="hero-art">
             <img
               src="/kelas.webp"
+              fetchPriority="high"
               width="1368"
               height="912"
               alt="Dua siswa belajar bersama dengan buku Braille dan lingkaran pecahan berwarna."

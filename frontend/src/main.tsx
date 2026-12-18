@@ -61,6 +61,12 @@ function App() {
     [route, setRoute] = useState(location.hash.slice(1)),
     [menu, show] = useState(false);
   const main = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  function closeMenuOnEscape(event: React.KeyboardEvent) {
+    if (!menu || event.key !== "Escape") return;
+    show(false);
+    menuButton.current?.focus();
+  }
   useEffect(() => {
     if (hasSupabase || (!hosted && credentials()))
       api("/auth/me")
@@ -173,7 +179,9 @@ function App() {
                 <span className="avatar" aria-hidden="true">{user.full_name.slice(0, 1)}</span>
                 <strong>{user.full_name}</strong>
                 <button
+                  ref={menuButton}
                   className="icon-btn mobile"
+                  onKeyDown={closeMenuOnEscape}
                   onClick={() => {
                     if (!menu) window.scrollTo(0, 0);
                     show(!menu);
@@ -187,7 +195,11 @@ function App() {
               </div>
             </header>
             <div className="shell">
-              <aside className={"sidebar " + (menu ? "open" : "")} id="nav">
+              <aside
+                className={"sidebar " + (menu ? "open" : "")}
+                id="nav"
+                onKeyDown={closeMenuOnEscape}
+              >
                 <nav aria-label="Menu ruang belajar">
                   {all
                     .filter(([k]) => allowed.includes(k))
