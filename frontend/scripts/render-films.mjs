@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { build } from "esbuild";
 import { createCanvas, GlobalFonts, Path2D } from "@napi-rs/canvas";
@@ -32,7 +32,7 @@ const bundle = await build({
   write: false,
 });
 globalThis.Path2D = Path2D;
-const { paintFilm, lessons, canonicalLessons, spokenCaption } = await import(
+const { paintFilm, lessons, canonicalLessons, spokenScene } = await import(
   "data:text/javascript;base64," +
     Buffer.from(bundle.outputFiles[0].contents).toString("base64")
 );
@@ -64,7 +64,10 @@ for (const [name, path] of [
 const engine = await initVoice();
 const voice = new engine.eSpeakNGWorker();
 voice.set_voice("id+f3");
-voice.set_rate(149);
+// Keep the same eSpeak voice and default cadence as narasi-lokal/worker.js.
+const samples = JSON.parse(
+  readFileSync("src/services/sampleAudio.json", "utf8"),
+);
 const sampleRate = voice.get_samplerate();
 const timeBase = 30;
 const subjects = {
@@ -122,16 +125,45 @@ function soundtrack(lesson) {
   for (const frame of lesson.frames) {
     let length = 0;
     const pcm = [];
-    voice.synthesize(spokenCaption(frame.caption), (samples) => {
-      if (samples.length)
-        pcm.push(
-          Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength),
-        );
-      length += samples.length;
-    });
+    const text = spokenScene(frame);
+    const recording = samples[text];
+    if (recording) {
+      // Reuse the interactive recording when a lesson ships with one.
+      const data = execFileSync(
+        ffmpeg.path,
+        [
+          "-loglevel",
+          "error",
+          "-i",
+          "public" + recording,
+          "-ac",
+          "1",
+          "-ar",
+          String(sampleRate),
+          "-f",
+          "s16le",
+          "pipe:1",
+        ],
+        { maxBuffer: 8 * 1024 * 1024 },
+      );
+      pcm.push(data);
+      length = data.length / 2;
+    } else {
+      voice.synthesize(text, (samples) => {
+        if (samples.length)
+          pcm.push(
+            Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength),
+          );
+        length += samples.length;
+      });
+    }
     if (!length) throw Error("No narration for " + frame.title);
     const ticks = Math.ceil(
-      Math.max(3.2, length / sampleRate + 0.75) * timeBase,
+      Math.max(
+        3.2,
+        length / sampleRate + 0.75,
+        text.split(/\s+/).length * 0.44 + 0.6,
+      ) * timeBase,
     );
     duration.push(ticks);
     const padding = (ticks * sampleRate) / timeBase - length;

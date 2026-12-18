@@ -29,3 +29,15 @@ export function spokenCaption(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+type Scene = { caption: string; example?: string };
+
+export function sceneText(frame: Scene): string {
+  return frame.example
+    ? frame.caption + " Contoh. " + frame.example
+    : frame.caption;
+}
+
+export function spokenScene(frame: Scene): string {
+  return spokenCaption(sceneText(frame));
+}

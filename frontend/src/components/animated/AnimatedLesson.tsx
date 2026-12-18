@@ -1,4 +1,4 @@
-import { spokenCaption } from "./spokenCaption";
+import { attachVideoNarration } from "./videoNarration";
 import { FilmShelf } from "./FilmShelf";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -25,12 +25,6 @@ import {
   claimAudioFocus,
   releaseAudioFocus,
 } from "../../services/audioController";
-import {
-  createFemaleUtterance,
-  loadSpeechVoices,
-  pickFemaleIndonesianVoice,
-  splitSpeechSegments,
-} from "../../services/speechVoice";
 import type { Data } from "../../services/types";
 import {
   buildEducationalOmniPrompt,
@@ -131,58 +125,35 @@ function Player({
   const canvas = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const renderAbortRef = useRef<AbortController | null>(null);
-  const spokenChapterRef = useRef(-1);
-  const speechRunIdRef = useRef(0);
-
-  function stopSyncedVideoSpeech() {
-    speechRunIdRef.current += 1;
-    spokenChapterRef.current = -1;
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
+  const narration = useRef<ReturnType<typeof attachVideoNarration> | null>(
+    null,
+  );
+  function pauseVideo() {
+    narration.current?.stop();
+    videoRef.current?.pause();
+    setVideoPlaying(false);
+    releaseAudioFocus(videoFocusId);
   }
 
-  function speakSyncedVideoChapter(
-    videoObj: GeneratedLessonVideo,
-    chapterIdx: number,
-    rateToUse: number,
-  ) {
-    if (videoObj.narrationMode !== "synced-speech") return;
-    if (typeof window === "undefined" || !window.speechSynthesis) return;
-    if (videoRef.current?.muted) return;
-    if (spokenChapterRef.current === chapterIdx) return;
-
-    const ch = videoObj.chapters[chapterIdx];
-    if (!ch?.caption) return;
-
-    spokenChapterRef.current = chapterIdx;
-    const runId = ++speechRunIdRef.current;
-    window.speechSynthesis.cancel();
-
-    void loadSpeechVoices().then((voices) => {
-      if (speechRunIdRef.current !== runId) return;
-      const el = videoRef.current;
-      if (!el || el.paused || el.muted) return;
-      const voice = pickFemaleIndonesianVoice(voices);
-      const segments = splitSpeechSegments(spokenCaption(ch.caption));
-      let segIdx = 0;
-
-      const speakNext = () => {
-        if (speechRunIdRef.current !== runId) return;
-        const vid = videoRef.current;
-        if (!vid || vid.paused || vid.muted) return;
-        if (segIdx >= segments.length) return;
-        const utt = createFemaleUtterance(segments[segIdx], rateToUse, voice);
-        utt.onend = () => {
-          segIdx += 1;
-          speakNext();
-        };
-        utt.onerror = () => {};
-        window.speechSynthesis.speak(utt);
-      };
-      speakNext();
-    });
-  }
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !generated || viewMode !== "video") return;
+    const sync =
+      generated.narrationMode === "synced-speech"
+        ? attachVideoNarration(video, generated.chapters)
+        : null;
+    narration.current = sync;
+    const hide = () => {
+      if (document.hidden) pauseVideo();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      sync?.dispose();
+      narration.current = null;
+      releaseAudioFocus(videoFocusId);
+    };
+  }, [viewMode, generated, videoFocusId]);
 
   function findChapterAtTime(videoObj: GeneratedLessonVideo, timeSec: number) {
     return (
@@ -225,7 +196,7 @@ function Player({
   useEffect(() => {
     return () => {
       renderAbortRef.current?.abort();
-      stopSyncedVideoSpeech();
+      narration.current?.stop();
       releaseAudioFocus(videoFocusId);
     };
   }, [videoFocusId]);
@@ -287,8 +258,7 @@ function Player({
       return;
     }
     pause();
-    stopSyncedVideoSpeech();
-    videoRef.current?.pause();
+    pauseVideo();
     setVideoError("");
 
     const ctrl = new AbortController();
@@ -338,8 +308,7 @@ function Player({
       return;
     }
     pause();
-    stopSyncedVideoSpeech();
-    videoRef.current?.pause();
+    pauseVideo();
     setVideoError("");
     saveGeminiKey(geminiKey);
 
@@ -406,18 +375,7 @@ function Player({
 
   function handleRateChange(nextRate: number) {
     changeSpeed(nextRate);
-    if (videoRef.current) {
-      videoRef.current.playbackRate = nextRate;
-      if (
-        inVideoView &&
-        generated &&
-        !videoRef.current.paused &&
-        generated.narrationMode === "synced-speech"
-      ) {
-        spokenChapterRef.current = -1;
-        speakSyncedVideoChapter(generated, activeIndex, nextRate);
-      }
-    }
+    if (videoRef.current) videoRef.current.playbackRate = nextRate;
   }
 
   return (
@@ -434,8 +392,7 @@ function Player({
               className={!inVideoView ? "is-active" : ""}
               aria-pressed={!inVideoView}
               onClick={() => {
-                stopSyncedVideoSpeech();
-                videoRef.current?.pause();
+                pauseVideo();
                 setViewMode("interactive");
               }}
             >
@@ -490,6 +447,11 @@ function Player({
                 className="edu-download-btn"
                 href={generated.videoUrl}
                 download={generated.filename}
+                title={
+                  generated.narrationMode === "synced-speech"
+                    ? "Berkas unduhan memakai rekaman cadangan. Suara perangkat hanya tersedia di pemutar EduAble."
+                    : undefined
+                }
               >
                 <Download size={15} /> Unduh .{generated.extension}
               </a>
@@ -524,9 +486,7 @@ function Player({
                 key={generated.videoUrl}
                 ref={videoRef}
                 onError={() => {
-                  stopSyncedVideoSpeech();
-                  releaseAudioFocus(videoFocusId);
-                  setVideoPlaying(false);
+                  pauseVideo();
                   setViewMode("interactive");
                   if (generated.source === "catalog") setFilm(null);
                   else setGenerated(null);
@@ -547,73 +507,37 @@ function Player({
                   pause();
                   setVideoError("");
                   setVideoPlaying(true);
-                  claimAudioFocus(videoFocusId, () => {
-                    stopSyncedVideoSpeech();
-                    videoRef.current?.pause();
-                  });
-                  const ch = findChapterAtTime(
+                  claimAudioFocus(videoFocusId, pauseVideo);
+                  const chapter = findChapterAtTime(
                     generated,
                     e.currentTarget.currentTime,
                   );
-                  if (ch) {
-                    setVideoStep(ch.index);
-                    speakSyncedVideoChapter(generated, ch.index, speed);
-                  }
+                  if (chapter) setVideoStep(chapter.index);
                 }}
                 onPause={() => {
-                  stopSyncedVideoSpeech();
-                  setVideoPlaying(false);
-                  releaseAudioFocus(videoFocusId);
+                  if (!narration.current?.isHolding()) {
+                    setVideoPlaying(false);
+                    releaseAudioFocus(videoFocusId);
+                  }
                 }}
-                onEnded={() => {
-                  stopSyncedVideoSpeech();
-                  setVideoPlaying(false);
-                  releaseAudioFocus(videoFocusId);
-                }}
+                onEnded={pauseVideo}
                 onSeeked={(e) => {
                   const ch = findChapterAtTime(
                     generated,
                     e.currentTarget.currentTime,
                   );
-                  if (ch) {
-                    setVideoStep(ch.index);
-                    if (!e.currentTarget.paused && !e.currentTarget.muted) {
-                      spokenChapterRef.current = -1;
-                      speakSyncedVideoChapter(generated, ch.index, speed);
-                    }
-                  }
+                  if (ch) setVideoStep(ch.index);
                 }}
-                onVolumeChange={(e) => {
-                  if (e.currentTarget.muted) {
-                    stopSyncedVideoSpeech();
-                  } else if (!e.currentTarget.paused) {
-                    const ch = findChapterAtTime(
-                      generated,
-                      e.currentTarget.currentTime,
-                    );
-                    if (ch) {
-                      spokenChapterRef.current = -1;
-                      speakSyncedVideoChapter(generated, ch.index, speed);
-                    }
-                  }
+                onRateChange={(e) => {
+                  const next = e.currentTarget.playbackRate;
+                  if (next !== speed) changeSpeed(next);
                 }}
                 onTimeUpdate={(e) => {
                   const ch = findChapterAtTime(
                     generated,
                     e.currentTarget.currentTime,
                   );
-                  if (!ch) return;
-                  if (ch.index !== videoStep) {
-                    setVideoStep(ch.index);
-                  }
-                  if (
-                    !e.currentTarget.paused &&
-                    !e.currentTarget.muted &&
-                    generated.narrationMode === "synced-speech" &&
-                    spokenChapterRef.current !== ch.index
-                  ) {
-                    speakSyncedVideoChapter(generated, ch.index, speed);
-                  }
+                  if (ch && ch.index !== videoStep) setVideoStep(ch.index);
                 }}
               >
                 <track
@@ -678,15 +602,17 @@ function Player({
             className="edu-play"
             onClick={() => {
               if (inVideoView && videoRef.current) {
-                if (videoRef.current.paused) {
+                if (
+                  videoRef.current.paused &&
+                  !narration.current?.isHolding()
+                ) {
                   void videoRef.current.play().catch(() => {
                     setVideoError(
                       "Pemutaran tertunda. Coba lagi atau pilih Interaktif.",
                     );
                   });
                 } else {
-                  stopSyncedVideoSpeech();
-                  videoRef.current.pause();
+                  pauseVideo();
                 }
                 return;
               }
@@ -885,7 +811,7 @@ function Player({
               value={speed}
               onChange={(e) => handleRateChange(Number(e.target.value))}
             >
-              {[...new Set([0.75, 1, 1.25, 1.5, 2, initialRate])]
+              {[...new Set([0.75, 1, 1.25, 1.5, 2, initialRate, speed])]
                 .sort((a, b) => a - b)
                 .map((r) => (
                   <option key={r} value={r}>

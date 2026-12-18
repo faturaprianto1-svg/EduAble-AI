@@ -1,3 +1,4 @@
+import { sceneText } from "./spokenCaption";
 import { demonstrate } from "./demonstrations";
 import type { Lesson, Topic, Frame } from "./lessons";
 import { paintLessonLogical720x430 } from "./illustrations";
@@ -388,7 +389,7 @@ export function paintFilm(
   rect(c, 0, 420, 960, 120, "#221b32");
   let parts = captions.get(frame);
   if (!parts) {
-    parts = phrases(frame.caption);
+    parts = phrases(sceneText(frame));
     captions.set(frame, parts);
   }
   const part = parts[Math.min(parts.length - 1, Math.floor(t * parts.length))];

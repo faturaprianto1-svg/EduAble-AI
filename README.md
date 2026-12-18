@@ -12,6 +12,8 @@ Narasi interaktif memakai pilihan suara Indonesia yang sama dengan **Bacakan soa
 
 Pilih sampul di rak animasi atau buka **Mode Video** di sesi belajar. Setiap video memuat ilustrasi, narasi sintetis bahasa Indonesia, dan teks yang tetap terbaca saat diunduh. Pemutar menyediakan takarir WebVTT serta navigasi per adegan. Hanya video yang dipilih yang dimuat. Jika video belum tersedia atau isi materi sudah diubah guru, siswa tetap bisa mengikuti animasi interaktif.
 
+Saat diputar di EduAble, video modul memakai suara Indonesia pilihan **Interaktif**, termasuk untuk membaca contoh dan operasi matematika. Jika suara perangkat tidak tersedia, pemutar memakai rekaman cadangan yang sama dengan mode Interaktif. Berkas unduhan menyimpan narasi cadangan karena peramban tidak dapat mengekspor suara perangkat. Suara di pemutar lain bisa terdengar berbeda.
+
 Netlify menjalankan perintah berikut setelah menyiapkan arsip kode sumber. Untuk membuat video di komputer sendiri, gunakan Node.js 22 dan jalankan dari akar proyek.
 
 ```sh
