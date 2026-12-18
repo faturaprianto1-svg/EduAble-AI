@@ -15,7 +15,7 @@ import { build } from "esbuild";
 import { createCanvas, GlobalFonts, Path2D } from "@napi-rs/canvas";
 import ffmpeg from "@ffmpeg-installer/ffmpeg";
 import woff from "wawoff2";
-import initVoice from "../public/narasi-lokal/espeak-ng.js";
+import { createHash } from "node:crypto";
 
 const dir = "src/components/animated";
 const output = process.env.FILM_DIR || "dist/films";
@@ -61,14 +61,18 @@ for (const [name, path] of [
   if (!GlobalFonts.register(Buffer.from(bytes), name))
     throw Error("Cannot load " + name);
 }
-const engine = await initVoice();
-const voice = new engine.eSpeakNGWorker();
-voice.set_voice("id+f3");
-// Keep the same eSpeak voice and default cadence as narasi-lokal/worker.js.
-const samples = JSON.parse(
-  readFileSync("src/services/sampleAudio.json", "utf8"),
+// A single AAC stream is shared by the interactive player and MP4 download.
+const tracks = process.env.NARRATION_DIR || join(scratch, "tracks");
+if (!process.env.NARRATION_DIR) {
+  execFileSync(
+    "python3",
+    ["../scripts/narration/catalog.py", "fetch", "--dir", tracks],
+    { stdio: "inherit" },
+  );
+}
+const manifestAudio = JSON.parse(
+  readFileSync(join(tracks, "manifest.json"), "utf8"),
 );
-const sampleRate = voice.get_samplerate();
 const timeBase = 30;
 const subjects = {
   ipa: "IPA",
@@ -119,68 +123,21 @@ function films() {
     throw Error("Check featured lesson signatures");
   return all.sort((a, b) => Number(!!b.topic) - Number(!!a.topic));
 }
-function soundtrack(lesson) {
-  const chunks = [],
-    duration = [];
-  for (const frame of lesson.frames) {
-    let length = 0;
-    const pcm = [];
-    const text = spokenScene(frame);
-    const recording = samples[text];
-    if (recording) {
-      // Reuse the interactive recording when a lesson ships with one.
-      const data = execFileSync(
-        ffmpeg.path,
-        [
-          "-loglevel",
-          "error",
-          "-i",
-          "public" + recording,
-          "-ac",
-          "1",
-          "-ar",
-          String(sampleRate),
-          "-f",
-          "s16le",
-          "pipe:1",
-        ],
-        { maxBuffer: 8 * 1024 * 1024 },
-      );
-      pcm.push(data);
-      length = data.length / 2;
-    } else {
-      voice.synthesize(text, (samples) => {
-        if (samples.length)
-          pcm.push(
-            Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength),
-          );
-        length += samples.length;
-      });
-    }
-    if (!length) throw Error("No narration for " + frame.title);
-    const ticks = Math.ceil(
-      Math.max(
-        3.2,
-        length / sampleRate + 0.75,
-        text.split(/\s+/).length * 0.44 + 0.6,
-      ) * timeBase,
-    );
-    duration.push(ticks);
-    const padding = (ticks * sampleRate) / timeBase - length;
-    const lead = Math.round(0.24 * sampleRate);
-    chunks.push(
-      Buffer.alloc(lead * 2),
-      ...pcm,
-      Buffer.alloc((padding - lead) * 2),
-    );
+async function render({ hash, topic, lesson }) {
+  const audioPath = join(tracks, hash + ".m4a");
+  const track = manifestAudio[hash];
+  const script = JSON.stringify(lesson.frames.map(spokenScene));
+  if (
+    !track ||
+    track.script !== createHash("sha256").update(script).digest("hex") ||
+    track.sha256 !==
+      createHash("sha256").update(readFileSync(audioPath)).digest("hex") ||
+    track.ticks.length !== lesson.frames.length ||
+    track.ticks.some((n) => !Number.isInteger(n) || n < 96)
+  ) {
+    throw Error("Missing or mismatched narration for " + hash);
   }
-  return { pcm: Buffer.concat(chunks), duration };
-}
-
-async function render({ hash, topic, lesson }, lane) {
-  const { pcm, duration } = soundtrack(lesson);
-  const audioPath = join(scratch, lane + ".pcm");
-  writeFileSync(audioPath, pcm);
+  const duration = track.ticks;
   const size = topic ? 1280 : 768;
   const canvas = createCanvas(size, (size * 9) / 16);
   const ctx = canvas.getContext("2d");
@@ -234,12 +191,6 @@ async function render({ hash, topic, lesson }, lane) {
       String(timeBase),
       "-i",
       "pipe:0",
-      "-f",
-      "s16le",
-      "-ar",
-      String(sampleRate),
-      "-ac",
-      "1",
       "-i",
       audioPath,
       "-filter_threads",
@@ -263,11 +214,9 @@ async function render({ hash, topic, lesson }, lane) {
       "-crf",
       topic ? "21" : "25",
       "-c:a",
-      "aac",
-      "-b:a",
-      "40k",
-      "-aac_coder",
-      "fast",
+      "copy",
+      "-map_metadata",
+      "1",
       "-movflags",
       "+faststart",
       path,
@@ -320,10 +269,10 @@ const start = Date.now();
 const manifest = {};
 let next = 0,
   completed = 0;
-async function renderLane(lane) {
+async function renderLane() {
   while (next < tasks.length) {
     const task = tasks[next++];
-    manifest[task.hash] = await render(task, lane);
+    manifest[task.hash] = await render(task);
     if (++completed % 25 === 0 || completed === tasks.length)
       console.log(
         completed +
@@ -337,11 +286,15 @@ async function renderLane(lane) {
 }
 try {
   await Promise.all(
-    Array.from({ length: Math.min(3, availableParallelism()) }, (_, i) =>
-      renderLane(i),
+    Array.from({ length: Math.min(3, availableParallelism()) }, () =>
+      renderLane(),
     ),
   );
   writeFileSync(join(output, "times.json"), JSON.stringify(manifest));
+  writeFileSync(
+    join(output, "narasi.txt"),
+    readFileSync("../scripts/narration/CREDITS.md"),
+  );
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

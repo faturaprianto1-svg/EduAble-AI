@@ -179,7 +179,7 @@ export async function publishedFilm(
     filename: `eduable-video-kelas-${lesson.grade}-${slugify(lesson.name)}.mp4`,
     durationSec: times.at(-1)!,
     chapters,
-    narrationMode: "synced-speech",
+    narrationMode: "embedded",
     motif: chapters[0].motif,
     source: "catalog",
   };
@@ -243,6 +243,7 @@ export async function generateLessonVideo({
   lesson,
   topic,
   materialId,
+  film,
   speechRate = 1,
   forceRegenerate = false,
   onProgress,
@@ -252,6 +253,7 @@ export async function generateLessonVideo({
   lesson: Lesson;
   topic: Topic | null;
   materialId?: number;
+  film?: GeneratedLessonVideo | null;
   speechRate?: number;
   forceRegenerate?: boolean;
   onProgress?: (p: VideoRenderProgress) => void;
@@ -313,8 +315,9 @@ export async function generateLessonVideo({
       allFramesText,
     );
 
-    // Web Speech cannot be captured by MediaRecorder. Keep a real narration
-    // track in the download and select the device voice during playback.
+    // Reuse the entire original soundtrack, including its scene pauses.
+    // Teacher-authored lessons without a film still use per-scene synthesis.
+    let soundtrack: AudioBuffer | undefined;
     const buffers: AudioBuffer[] = [];
     let usesSyncedSpeech = false;
     async function decode(url: string) {
@@ -326,67 +329,76 @@ export async function generateLessonVideo({
         releaseNarrationSource({ kind: "audio", url });
       }
     }
-    for (let i = 0; i < lesson.frames.length; i++) {
-      if (signal?.aborted) throw new DOMException("Dibatalkan", "AbortError");
-      onProgress?.({
-        phase: `Menyelaraskan suara narasi adegan ${i + 1}/${lesson.frames.length}…`,
-        percent: Math.round((i / lesson.frames.length) * 26),
-      });
-      const text = spokenScene(lesson.frames[i]);
-      let decoded: AudioBuffer | undefined;
-      try {
-        const src = await withTimeout(
-          resolveQuestionNarration(
-            text,
-            rate,
-            materialId,
-            materialId == null || !navigator.onLine,
-          ),
-          4500,
-        );
-        if (src.kind === "audio") decoded = await decode(src.url);
-        else usesSyncedSpeech = true;
-      } catch {
-        // If a remote or local recording failed, try the offline voice below.
-      }
-      if (!decoded) {
-        const sample = exampleRecording(text);
-        if (sample) decoded = await decode(sample).catch(() => undefined);
-        decoded ??= await decode(await localVoiceUrl(text));
-      }
-      buffers.push(decoded);
-    }
-    const narrationMode = usesSyncedSpeech ? "synced-speech" : "embedded";
-
     const chapters: VideoChapter[] = [];
     let cursor = 0;
-    for (let i = 0; i < lesson.frames.length; i++) {
-      const f = lesson.frames[i];
-      const buf = buffers[i];
-      const sceneMotif = motifFor(lesson, i);
+    if (film) {
+      onProgress?.({ phase: "Menyiapkan narasi Indonesia…", percent: 10 });
+      const response = await fetch(film.videoUrl, { signal });
+      if (!response.ok) throw Error("Rekaman tidak tersedia.");
+      soundtrack = await audioCtx.decodeAudioData(await response.arrayBuffer());
+      chapters.push(...film.chapters);
+      cursor = film.durationSec;
+    } else {
+      for (let i = 0; i < lesson.frames.length; i++) {
+        if (signal?.aborted) throw new DOMException("Dibatalkan", "AbortError");
+        onProgress?.({
+          phase: `Menyelaraskan suara narasi adegan ${i + 1}/${lesson.frames.length}…`,
+          percent: Math.round((i / lesson.frames.length) * 26),
+        });
+        const text = spokenScene(lesson.frames[i]);
+        let decoded: AudioBuffer | undefined;
+        try {
+          const src = await withTimeout(
+            resolveQuestionNarration(
+              text,
+              rate,
+              materialId,
+              materialId == null || !navigator.onLine,
+            ),
+            4500,
+          );
+          if (src.kind === "audio") decoded = await decode(src.url);
+          else usesSyncedSpeech = true;
+        } catch {
+          // If a remote or local recording failed, try the offline voice below.
+        }
+        if (!decoded) {
+          const sample = exampleRecording(text);
+          if (sample) decoded = await decode(sample).catch(() => undefined);
+          decoded ??= await decode(await localVoiceUrl(text));
+        }
+        buffers.push(decoded);
+      }
 
-      const wordCount = spokenScene(f)
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean).length;
-      const speechEstSec = Math.max(3.2, wordCount / 2.45 + 1.1) / rate;
-      const introBonus = i === 0 ? 1.1 : 0;
-      const dur = Math.max(
-        buf.duration + 0.4,
-        usesSyncedSpeech ? speechEstSec + introBonus : 0,
-      );
+      for (let i = 0; i < lesson.frames.length; i++) {
+        const f = lesson.frames[i];
+        const buf = buffers[i];
+        const sceneMotif = motifFor(lesson, i);
 
-      chapters.push({
-        index: i,
-        title: f.title,
-        caption: f.caption,
-        example: f.example,
-        motif: sceneMotif,
-        startSec: Number(cursor.toFixed(3)),
-        endSec: Number((cursor + dur).toFixed(3)),
-      });
-      cursor += dur;
+        const wordCount = spokenScene(f)
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length;
+        const speechEstSec = Math.max(3.2, wordCount / 2.45 + 1.1) / rate;
+        const introBonus = i === 0 ? 1.1 : 0;
+        const dur = Math.max(
+          buf.duration + 0.4,
+          usesSyncedSpeech ? speechEstSec + introBonus : 0,
+        );
+
+        chapters.push({
+          index: i,
+          title: f.title,
+          caption: f.caption,
+          example: f.example,
+          motif: sceneMotif,
+          startSec: Number(cursor.toFixed(3)),
+          endSec: Number((cursor + dur).toFixed(3)),
+        });
+        cursor += dur;
+      }
     }
+    const narrationMode = usesSyncedSpeech ? "synced-speech" : "embedded";
     const totalDuration = Math.max(1.2, cursor);
 
     // Paint initial opening frame before capturing stream so frame 0 is vivid & crisp
@@ -411,26 +423,34 @@ export async function generateLessonVideo({
 
     const startAtAudioTime = audioCtx.currentTime + 0.06;
     const activeSources: AudioBufferSourceNode[] = [];
-    for (let i = 0; i < chapters.length; i++) {
-      const ch = chapters[i];
-      const buf = buffers[i];
-      const chDur = Math.max(0.5, ch.endSec - ch.startSec);
-      scheduleSceneAudioBed(
-        audioCtx,
-        audioDest,
-        startAtAudioTime + ch.startSec,
-        chDur,
-        i,
-        narrationMode === "synced-speech",
-      );
+    if (soundtrack) {
       const src = audioCtx.createBufferSource();
-      const gain = audioCtx.createGain();
-      src.buffer = buf;
-      gain.gain.value = 0.96;
-      src.connect(gain);
-      gain.connect(audioDest);
-      src.start(startAtAudioTime + ch.startSec + 0.12);
+      src.buffer = soundtrack;
+      src.connect(audioDest);
+      src.start(startAtAudioTime);
       activeSources.push(src);
+    } else {
+      for (let i = 0; i < chapters.length; i++) {
+        const ch = chapters[i];
+        const buf = buffers[i];
+        const chDur = Math.max(0.5, ch.endSec - ch.startSec);
+        scheduleSceneAudioBed(
+          audioCtx,
+          audioDest,
+          startAtAudioTime + ch.startSec,
+          chDur,
+          i,
+          narrationMode === "synced-speech",
+        );
+        const src = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        src.buffer = buf;
+        gain.gain.value = 0.96;
+        src.connect(gain);
+        gain.connect(audioDest);
+        src.start(startAtAudioTime + ch.startSec + 0.12);
+        activeSources.push(src);
+      }
     }
 
     const blobPromise = new Promise<Blob>((resolve, reject) => {

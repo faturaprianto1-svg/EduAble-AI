@@ -61,6 +61,7 @@ function Player({
   startInVideo?: boolean;
   materialId?: number;
 }) {
+  const [film, setFilm] = useState<GeneratedLessonVideo | null>(null);
   const {
     audio,
     index,
@@ -72,11 +73,10 @@ function Player({
     play,
     selectStep,
     changeSpeed,
-  } = useSceneNarration(lesson.frames, initialRate, materialId);
+  } = useSceneNarration(lesson.frames, initialRate, materialId, film);
 
   const videoFocusId = useId();
   const cacheKey = JSON.stringify([topic, materialId, lesson.frames]);
-  const [film, setFilm] = useState<GeneratedLessonVideo | null>(null);
   const [filmLoading, setFilmLoading] = useState(!!topic || !!lesson.filmId);
   useEffect(() => {
     let alive = true;
@@ -271,6 +271,7 @@ function Player({
         lesson,
         topic,
         materialId,
+        film,
         speechRate: 1,
         forceRegenerate,
         onProgress: setRenderProgress,
@@ -418,6 +419,7 @@ function Player({
           <div className="edu-studio-actions">
             <button
               type="button"
+              disabled={filmLoading}
               className={
                 "edu-gen-btn" + (renderProgress ? " is-rendering" : "")
               }
@@ -600,6 +602,7 @@ function Player({
           <button
             type="button"
             className="edu-play"
+            disabled={filmLoading || !!renderProgress}
             onClick={() => {
               if (inVideoView && videoRef.current) {
                 if (
@@ -834,7 +837,7 @@ function Player({
         <p className="edu-player-status" role="status">
           {inVideoView && generated
             ? generated.source === "catalog"
-              ? `Video ${Math.ceil(generated.durationSec)} detik dengan narasi dan takarir Indonesia.`
+              ? `Video ${Math.ceil(generated.durationSec)} detik. Narasi yang sama juga tersimpan di MP4 unduhan.`
               : generated.narrationMode === "synced-speech"
                 ? `Video kreatif siap diputar (${generated.chapters.length} adegan · memakai suara pembaca soal & takarir Bahasa Indonesia).`
                 : `Video kreatif siap diputar dan diunduh (${generated.chapters.length} adegan · takarir Bahasa Indonesia aktif).`

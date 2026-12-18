@@ -12,6 +12,7 @@ import {
   type NarrationSource,
 } from "../../services/questionNarration";
 import { createFemaleUtterance } from "../../services/speechVoice";
+import type { GeneratedLessonVideo, VideoChapter } from "./videoGenerator";
 import type { Frame } from "./lessons";
 
 type Status = "ready" | "loading" | "playing" | "paused" | "done" | "error";
@@ -20,6 +21,7 @@ export function useSceneNarration(
   frames: Frame[],
   initialRate: number,
   materialId?: number,
+  film?: GeneratedLessonVideo | null,
 ) {
   const owner = useId();
   const audio = useRef<HTMLAudioElement>(null);
@@ -30,6 +32,7 @@ export function useSceneNarration(
   const rate = useRef(initialRate);
   const generation = useRef(0);
   const current = useRef(0);
+  const chapter = useRef<VideoChapter | null>(null);
   const source = useRef<NarrationSource | null>(null);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const startTimer = useRef<number | undefined>(undefined);
@@ -44,6 +47,15 @@ export function useSceneNarration(
   function progress() {
     if (state.current !== "playing") return position.current;
     const el = audio.current;
+    const clip = chapter.current;
+    if (el && clip)
+      return Math.min(
+        1,
+        Math.max(
+          0,
+          (el.currentTime - clip.startSec) / (clip.endSec - clip.startSec),
+        ),
+      );
     if (source.current?.kind === "audio" && el && el.duration > 0)
       return Math.min(1, el.currentTime / el.duration);
     if (utterance.current) {
@@ -55,7 +67,7 @@ export function useSceneNarration(
   function silence(el: HTMLAudioElement | null) {
     window.clearTimeout(startTimer.current);
     if (el) {
-      el.onended = el.onerror = null;
+      el.onended = el.onerror = el.ontimeupdate = null;
       el.pause();
     }
     const speech = utterance.current;
@@ -72,7 +84,7 @@ export function useSceneNarration(
     releaseAudioFocus(owner);
     update("paused");
   }
-  async function play(which: number, resume = false) {
+  async function play(which: number, resume = false, useFilm = true) {
     const el = audio.current;
     if (!el) return;
     const ticket = ++generation.current;
@@ -94,7 +106,7 @@ export function useSceneNarration(
       if (!live()) return;
       window.clearTimeout(startTimer.current);
       utterance.current = null;
-      if (which + 1 < frames.length) void play(which + 1);
+      if (which + 1 < frames.length) void play(which + 1, false, useFilm);
       else {
         position.current = 1;
         releaseAudioFocus(owner);
@@ -109,6 +121,48 @@ export function useSceneNarration(
       position.current = 1;
       update("error");
     };
+    // Play the actual MP4 audio continuously. Changing scenes seeks within
+    // the recording, so speech never restarts at an automatic transition.
+    if (film && useFilm) {
+      const keepPosition =
+        resume &&
+        chapter.current?.index === which &&
+        el.getAttribute("src") === film.videoUrl &&
+        !el.ended;
+      chapter.current = film.chapters[which];
+      if (el.getAttribute("src") !== film.videoUrl || el.error)
+        el.src = film.videoUrl;
+      if (!keepPosition) el.currentTime = chapter.current.startSec;
+      el.playbackRate = rate.current;
+      el.ontimeupdate = () => {
+        if (!live()) return;
+        const next = film.chapters.find((c) => el.currentTime < c.endSec);
+        if (next && next.index !== current.current) {
+          current.current = next.index;
+          chapter.current = next;
+          setIndex(next.index);
+        }
+      };
+      el.onended = () => {
+        if (!live()) return;
+        chapter.current = null;
+        position.current = 1;
+        releaseAudioFocus(owner);
+        update("done");
+      };
+      const unavailable = () => {
+        if (live()) void play(current.current, false, false);
+      };
+      el.onerror = unavailable;
+      void el
+        .play()
+        .then(() => {
+          if (live()) update("playing");
+        })
+        .catch(unavailable);
+      return;
+    }
+    chapter.current = null;
     const startAudio = (url: string, keepPosition: boolean) => {
       if (!keepPosition || el.getAttribute("src") !== url) el.src = url;
       el.playbackRate = rate.current;
@@ -214,6 +268,7 @@ export function useSceneNarration(
     releaseAudioFocus(owner);
     current.current = which;
     setIndex(which);
+    chapter.current = null;
     position.current = 1;
     update("ready");
   }
