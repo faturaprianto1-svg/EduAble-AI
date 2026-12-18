@@ -1,0 +1,25 @@
+name: Publish EduAble to Netlify
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.repository == 'faturaprianto1-svg/EduAble-AI' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Start the Netlify production build
+        env:
+          BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [[ ! "$BUILD_HOOK" =~ ^https://api\.netlify\.com/build_hooks/[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Configure NETLIFY_BUILD_HOOK with the Netlify build hook for main."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 --output /dev/null \
+            -H 'Content-Type: application/json' --data '{}' \
+            "${BUILD_HOOK}?trigger_title=GitHub%20main%20${GITHUB_SHA}"
