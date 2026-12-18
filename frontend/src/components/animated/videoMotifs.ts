@@ -1413,7 +1413,7 @@ function english(c: C, t: number) {
   // Speech bubble 1
   box(c, -156, -104 + b1, 196, 86, 24, "#fffdf6", "#4b2c68", 3);
   shape(c, [[-110, -18 + b1], [-128, 10 + b1], [-80, -18 + b1]], "#fffdf6", "#4b2c68", 2.5);
-  label(c, "Hello! 👋", -58, -60 + b1, 30, "#4b2c68");
+  label(c, "Hello!", -58, -60 + b1, 30, "#4b2c68");
   // Speech bubble 2
   box(c, -22, 4 + b2, 184, 84, 24, "#ffd77d", "#5b3b06", 3);
   shape(c, [[106, 88 + b2], [126, 114 + b2], [78, 88 + b2]], "#ffd77d", "#5b3b06", 2.5);

@@ -1,26 +1,17 @@
 import type { Data } from "../../services/types";
-import { lessonTopic, type Frame, type Lesson, type Topic } from "./lessons";
+import {
+  canonicalLessons,
+  lessonTopic,
+  type Frame,
+  type Lesson,
+  type Topic,
+} from "./lessons";
 
 export type Concept = [label: string, explanation: string, example: string];
 type Catalog = Record<string, [string, Concept[]]>;
 const grades = import.meta.glob<Catalog>("./catalog/grade-*.json", {
   import: "default",
 });
-const canonicalLessons: Record<Topic, [string, string]> = {
-  hitung: ["Membilang Benda 1 sampai 10", "c6463bb0"],
-  puluhan: ["Bilangan 1 sampai 100 dan Nilai Tempat", "c492fc1d"],
-  kupu: ["Siklus Hidup Makhluk Hidup", "57f51fac"],
-  pecahan: ["Mengenal Pecahan Sederhana", "51678ea7"],
-  air: ["Perjalanan Setetes Air", "4c956532"],
-  garis: ["Bilangan Bulat dan Garis Bilangan", "8ef7f497"],
-  neraca: ["Persamaan Linear Satu Variabel (PLSV)", "acc6bc04"],
-  pola: ["Pola Bilangan dan Barisan Suku", "1986b7a5"],
-  geser: [
-    "Transformasi Geometri: Translasi, Refleksi, Rotasi, Dilatasi",
-    "d0c7650e",
-  ],
-};
-
 export function dedicatedSession(material: Data) {
   const selected = lessonTopic(
     material.title || "",
@@ -113,6 +104,9 @@ export async function sessionForMaterial(material: Data): Promise<Lesson> {
       ? `${rawSubject} (${variantNice})`
       : rawSubject;
   return {
+    filmId: concepts
+      ? fingerprint(String(material.original_content || ""))
+      : undefined,
     name: material.topic || material.title,
     grade: Number(material.grade) || 0,
     module: Number(material.module_number) || 0,

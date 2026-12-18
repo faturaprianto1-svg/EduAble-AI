@@ -45,7 +45,7 @@ function label(
   c.fillStyle = color;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = `650 ${size}px "Atkinson Hyperlegible Next Variable", sans-serif`;
+  c.font = `700 ${size}px "Atkinson Hyperlegible Next Variable", sans-serif`;
   c.fillText(text, x, y);
 }
 function paper(c: Ctx, color: string) {

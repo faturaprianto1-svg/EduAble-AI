@@ -58,7 +58,7 @@ function words(
   c.textBaseline = "middle";
   let lines: string[] = [];
   for (let font = size; font >= 14; font -= 2) {
-    c.font = `650 ${font}px "Atkinson Hyperlegible Next Variable",sans-serif`;
+    c.font = `700 ${font}px "Atkinson Hyperlegible Next Variable",sans-serif`;
     size = font;
     lines = [""];
     for (const word of text.split(/\s+/)) {
@@ -304,4 +304,13 @@ export function drawConcepts(c: Ctx, lesson: Lesson, index: number, t: number) {
     37,
     1,
   );
+}
+
+export function hasDiagram(lesson: Lesson, frame: Frame) {
+  let model = visuals.get(frame);
+  if (!model) {
+    model = visualFor(lesson, frame);
+    visuals.set(frame, model);
+  }
+  return model.kind !== "map";
 }

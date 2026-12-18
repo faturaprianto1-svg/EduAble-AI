@@ -395,3 +395,35 @@ test("Mode Video memakai suara yang sama persis dengan pembaca soal saat TTS bro
   );
   expect(cancelsAfter).toBeGreaterThan(cancelsBefore);
 });
+
+test("Sampul animasi memilih kelas yang sesuai dan tetap dapat dipakai tanpa MP4", async ({
+  page,
+}) => {
+  await page.route("**/films/times.json", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.goto("/");
+  const shelf = page.getByRole("group", { name: "Pilihan animasi" });
+  await expect(shelf.getByRole("button")).toHaveCount(9);
+  await shelf.getByRole("button", { name: /Kelas 3 SD/ }).click();
+  const session = page.getByRole("region", { name: "Daur hidup kupu-kupu" });
+  await expect(
+    session.getByRole("heading", { name: "Telur di daun" }),
+  ).toBeVisible();
+  await expect(
+    session.getByRole("button", { name: "Putar sesi" }),
+  ).toBeVisible();
+  await session.getByRole("button", { name: "Langkah berikutnya" }).click();
+  await expect(
+    session.getByRole("heading", { name: "Larva tumbuh" }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Pilih kelas", exact: true })
+    .selectOption("geser");
+  await expect(
+    shelf.getByRole("button", { name: /Kelas 9 SMP/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("heading", { name: "Tentukan titik awal" }),
+  ).toBeVisible();
+});

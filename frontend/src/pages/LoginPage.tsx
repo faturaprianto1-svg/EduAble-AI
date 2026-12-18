@@ -36,6 +36,12 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
     if (modal) pauseAllEduableAudio();
   }, [modal]);
 
+  function openLibrary() {
+    const section = document.getElementById("sesi-animasi-title");
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  }
+
   function openAuth(
     mode: "login" | "register",
     role: "student" | "teacher" = "student",
@@ -76,6 +82,9 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
           <Brand />
         </a>
         <nav aria-label="Utama">
+          <button className="guide-link" onClick={openLibrary}>
+            Animasi
+          </button>
           <button className="guide-link" onClick={() => set("panduan")}>
             Panduan
           </button>
@@ -110,20 +119,14 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
               <button className="primary" onClick={() => openAuth("register")}>
                 Buat akun anonim <ArrowRight aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                className="edu-jump"
-                onClick={() => {
-                  const section = document.getElementById("sesi-animasi-title");
-                  section?.focus({ preventScroll: true });
-                  section?.scrollIntoView({ block: "start" });
-                }}
-              >
+              <button type="button" className="edu-jump" onClick={openLibrary}>
                 <CirclePlay aria-hidden="true" /> Coba animasi belajar
               </button>
             </div>
           </div>
           <div className="hero-art">
+            <span className="tape" aria-hidden="true" />
+            <span className="flight" aria-hidden="true" />
             <img
               src="/kelas.webp"
               fetchPriority="high"
@@ -135,7 +138,16 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
         </section>
         <AnimationLibrary />
         <section className="registration" aria-labelledby="role-title">
-          <h2 id="role-title">Belajar bersama EduAble AI</h2>
+          <h2 id="role-title">
+            Belajar bersama EduAble AI
+            <img
+              loading="lazy"
+              src="/alat-belajar.svg"
+              width="240"
+              height="132"
+              alt=""
+            />
+          </h2>
           <div>
             <h3>Untuk siswa</h3>
             <p>

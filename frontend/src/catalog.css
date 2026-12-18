@@ -349,3 +349,145 @@
     display: none;
   }
 }
+
+.catalog-start {
+  padding-block: clamp(0.5rem, 1.35vw, 1.25rem);
+}
+.catalog-intro {
+  background: url("/pesawat.svg") right 2% center / min(24%, 13rem) auto
+    no-repeat;
+  padding: 1.25rem 27% 1.25rem 0;
+}
+.catalog-start .level-gate-grid {
+  margin-top: 0.75rem;
+}
+.catalog-start .level-choice {
+  gap: 0.5rem;
+  padding: clamp(1rem, 2.2cqi, 1.6rem);
+}
+.level-choice::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 7%;
+  width: 1.55rem;
+  height: 2.75rem;
+  background: #bc5740;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+.level-SMP::before {
+  background: var(--purple);
+}
+.catalog-start .level-choice img {
+  width: min(64%, 14rem);
+}
+.catalog-extra {
+  margin-top: 2rem;
+}
+.catalog-extra h2 {
+  font-size: clamp(1.35rem, 2.8cqi, 1.875rem);
+}
+.quick-films {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.quick-films a,
+.last-opened {
+  display: flex;
+  gap: 1rem;
+  color: var(--purple);
+  align-items: center;
+  font-size: 0.95rem;
+  text-decoration: none;
+  line-height: 1.35;
+}
+.quick-films a {
+  display: block;
+}
+.quick-films a strong,
+.last-opened strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.15rem;
+}
+.quick-films a:hover strong,
+.last-opened:hover strong {
+  text-decoration: underline;
+}
+.quick-films a .film-cover {
+  border-radius: 1rem;
+  margin-bottom: 0.6rem;
+}
+.last-opened {
+  background: var(--science-bg);
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  margin-bottom: 1.65rem;
+  color: var(--science-ink);
+}
+.last-opened svg:last-child {
+  margin-left: auto;
+}
+.last-opened strong {
+  overflow-wrap: anywhere;
+}
+.featured-preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.featured-preview .film-cover {
+  border-radius: 0.65rem;
+  flex: 0 0 24%;
+  max-width: 8rem;
+}
+.catalog .edu-featured-module {
+  padding: 0.75rem 1.25rem 0.75rem 0.75rem;
+}
+.high .last-opened {
+  background: Canvas;
+  color: CanvasText;
+  border: 2px solid;
+}
+.high .catalog-intro {
+  background: none;
+}
+@container (max-width:38rem) {
+  .catalog-intro {
+    background: none;
+    padding: 0;
+  }
+  .catalog-start .level-choice img {
+    width: 31%;
+  }
+  .level-choice::before {
+    height: 1.25rem;
+    width: 1.05rem;
+    right: 6%;
+  }
+  .quick-films {
+    grid-template-columns: 1fr;
+  }
+  .quick-films a {
+    display: flex;
+  }
+  .quick-films a .film-cover {
+    max-width: 33%;
+    margin-bottom: 0;
+    border-radius: 0.65rem;
+  }
+  .catalog-extra {
+    margin-top: 1.6rem;
+  }
+  .featured-preview .film-cover {
+    min-width: 0;
+    max-width: 29%;
+  }
+}
+@container (max-width:21rem) {
+  .featured-preview .film-cover {
+    display: none;
+  }
+}

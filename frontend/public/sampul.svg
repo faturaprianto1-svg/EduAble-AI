@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 132">
+  <defs>
+    <g id="apple" stroke="#602835" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M0-23C-42-53-57 9-23 36Q-15 42 0 37C26 53 52-7 29-24Q21-33 0-23" fill="#e95542"/>
+      <path d="M0-24Q0-44-11-49" fill="none" stroke-width="4" stroke-linecap="round"/>
+      <path d="M0-27Q3-51 31-47Q28-27 0-27Z" fill="#64ae63"/>
+      <path d="M-25-3Q-24-15-16-15" fill="none" stroke="#ffbf9b" stroke-linecap="round" stroke-width="6"/>
+    </g>
+    <g id="block" stroke="#373751" stroke-width="2" stroke-linejoin="round">
+      <path d="M0 0L22-11 44 0 22 12Z" fill="#fff1c5"/>
+      <path d="M0 0V24L22 36V12Z" fill="currentColor"/>
+      <path d="M22 12L44 0V24L22 36Z" fill="currentColor"/>
+      <path d="M22 12L44 0V24L22 36Z" fill="#302146" opacity=".18"/>
+    </g>
+    <g id="wing" stroke="#422d54" stroke-width="3.5" stroke-linejoin="round">
+      <path d="M0 2C-15-50-73-68-68-35Q-60-4-37 0C-70 6-46 62-13 29Z" fill="#ec7d39"/>
+      <path d="M-7 0Q-25-33-55-39Q-44-4-7 0M-8 9Q-37-1-35 23Q-20 34-8 9" fill="#ffce55"/>
+      <circle cx="-55" cy="-24" r="4.5" fill="#fff4cc" stroke="none"/>
+    </g>
+    <g id="tree">
+      <path d="M0 0L-13 0Q-14-12 0-43Q15-11 13 0Z" fill="#246858"/>
+      <path d="M0 7V-22L-6-17" stroke="#563e37" stroke-width="2" fill="none"/>
+    </g>
+    <g id="cloud" fill="#fffdf2">
+      <path d="M0 0Q-8-13 10-15C14-40 49-39 53-16Q72-17 68 0Z"/>
+    </g>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 16V0H16" stroke="#544c7d" stroke-width="1" opacity=".28" fill="none"/>
+    </pattern>
+    <g id="pan" stroke="#45304a" stroke-width="3" stroke-linejoin="round">
+      <path d="M-35 0L0-51L35 0" fill="none"/>
+      <path d="M-38 0Q0 38 38 0Z" fill="#f8b441"/>
+    </g>
+  </defs>
+  <symbol id="hitung" viewBox="0 0 240 132">
+    <path fill="#ffe2a9" d="M0 0H240V132H0Z"/>
+    <path fill="#db9f68" d="M0 108Q86 78 240 101V132H0Z"/>
+    <ellipse cx="119" cy="108" rx="94" ry="11" fill="#b87952"/>
+    <use href="#apple" transform="translate(58 75) rotate(-15) scale(.86)"/><use href="#apple" transform="translate(178 70) rotate(20) scale(.88)"/><use href="#apple" transform="translate(117 68) scale(1.13)"/>
+  </symbol>
+  <symbol id="puluhan" viewBox="0 0 240 132">
+    <path fill="#cef0de" d="M0 0H240V132H0Z"/><ellipse cx="120" cy="108" rx="93" ry="14" fill="#8bc9b3"/>
+    <g color="#ffb343"><use href="#block" x="37" y="64"/><use href="#block" x="82" y="64"/><use href="#block" x="127" y="64"/></g>
+    <g color="#57b4a8"><use href="#block" x="37" y="40"/><use href="#block" x="82" y="40"/><use href="#block" x="37" y="16"/></g>
+    <use href="#block" x="158" y="30" color="#ee7a61" transform="rotate(15 180 42)"/>
+  </symbol>
+  <symbol id="kupu" viewBox="0 0 240 132">
+    <path fill="#c5e8cd" d="M0 0H240V132H0Z"/>
+    <g fill="#73b18b"><path d="M0 131V63Q51 69 55 127Q40 82 80 72Q84 110 57 132Z M170 132Q205 71 240 81V132Z"/></g>
+    <path d="M-10 144Q130 95 271 130" stroke="#38826d" stroke-width="28" fill="none"/>
+    <g transform="translate(120 66) rotate(-13)">
+      <use href="#wing"/><use href="#wing" transform="scale(-1 1)"/>
+      <g stroke="#452b4b" stroke-linecap="round"><path d="M0-16V28" stroke-width="10"/><path d="M-12-35Q0-33 0-14Q0-33 12-35" fill="none" stroke-width="3"/></g>
+    </g>
+    <circle cx="35" cy="45" r="6" fill="#ffeeb4"/><circle cx="200" cy="91" r="4" fill="#fff"/>
+  </symbol>
+  <symbol id="pecahan" viewBox="0 0 240 132">
+    <path fill="#f4bac1" d="M0 0H240V132H0Z"/>
+    <g transform="translate(110 67) rotate(-14)">
+      <rect x="-80" y="-70" width="160" height="143" rx="6" fill="#dc8da7"/>
+      <path d="M-72-72V80M72-72V80M-90-52H92M-90 52H92" stroke="#fff2d7" stroke-width="3" fill="none"/>
+      <circle r="63" cy="4" fill="#af616d"/><circle r="63" fill="#fffbea"/><circle r="55" fill="#ffd59c"/>
+      <g stroke="#723439" stroke-width="2.5" fill="#f3ad50">
+        <path d="M-3-3V-50A47 47 0 0 0-50-3Z M-3 3H-50A47 47 0 0 0-3 50Z M3 3V50A47 47 0 0 0 50 3Z"/>
+        <path d="M40-4V-51A47 47 0 0 1 87-4Z" fill="#ffe49c"/>
+      </g>
+      <g fill="#64345a"><circle cx="-21" cy="-22" r="7"/><circle cx="21" cy="22" r="7"/><circle cx="-21" cy="22" r="7"/><circle cx="60" cy="-22" r="7"/></g>
+    </g>
+  </symbol>
+  <symbol id="air" viewBox="0 0 240 132">
+    <path d="M0 0H240V132H0Z" fill="#a8dfed"/>
+    <circle cx="58" cy="39" r="24" fill="#ffeaa0"/><circle cx="58" cy="39" r="17" fill="#ffb93e"/>
+    <use href="#cloud" transform="translate(7 53) scale(.65)"/><use href="#cloud" x="110" y="46"/>
+    <path d="M0 88Q37 50 83 72L105 57L139 75L189 29L240 77V125H0Z" fill="#578486"/>
+    <path d="M166 50L189 29L213 51L198 46L189 52L182 45Z" fill="#fbf5dd"/>
+    <path d="M0 72Q66 67 81 88Q184 54 240 80V128H0Z" fill="#73b479"/>
+    <path d="M0 98H100Q161 102 197 86Q223 83 240 88V132H0Z" fill="#398eac"/>
+    <path d="M8 112H46M28 119H75M99 108H137M147 120H200" stroke="#bdecf0" stroke-width="3" stroke-linecap="round"/>
+    <use href="#tree" x="223" y="79"/><use href="#tree" transform="translate(198 82) scale(.77)"/>
+    <g stroke="#37628c" stroke-width="3" stroke-linecap="round"><path d="M128 51L125 59M141 51L138 59M154 51L151 59M132 64L130 70"/></g>
+  </symbol>
+  <symbol id="garis" viewBox="0 0 240 132">
+    <path d="M0 0H240V132H0Z" fill="#dae3f8"/><path fill="url(#grid)" d="M0 0H240V132H0Z"/>
+    <g fill="none" stroke="#493960" stroke-linecap="round" stroke-width="3">
+      <path d="M20 85H220M213 79L221 85L213 92M40 79V91M80 79V91M120 79V91M160 79V91M200 79V91"/>
+      <path d="M40 73Q60 14 80 73Q100 14 120 73Q140 14 160 73" stroke="#c85b36"/>
+    </g>
+    <circle cx="160" cy="70" r="12" fill="#387965"/><path d="M156 66Q158 63 163 63" stroke="#fff" stroke-width="3" fill="none"/>
+    <text x="120" y="112" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="bold" fill="#443155">0</text>
+  </symbol>
+  <symbol id="neraca" viewBox="0 0 240 132">
+    <path fill="#f4dcb1" d="M0 0H240V132H0Z"/><ellipse cx="120" cy="115" rx="86" ry="8" fill="#cfa88c"/>
+    <path d="M93 112L120 22L147 112Z" fill="#478476" stroke="#423047" stroke-width="3"/>
+    <path d="M48 34H192" stroke="#493051" stroke-linecap="round" stroke-width="6"/>
+    <circle cx="120" cy="34" r="9" fill="#fbba43" stroke="#423047" stroke-width="3"/>
+    <use href="#pan" x="56" y="85"/><use href="#pan" x="184" y="85"/>
+    <rect x="43" y="56" width="26" height="27" rx="2" fill="#b04c40"/>
+    <text x="56" y="75" font-size="18" fill="#fff" font-weight="bold" text-anchor="middle">x</text>
+    <g fill="#eb9343" stroke="#a55339" stroke-width="2"><circle cx="174" cy="75" r="9"/><circle cx="194" cy="75" r="9"/><circle cx="184" cy="59" r="9"/></g>
+  </symbol>
+  <symbol id="pola" viewBox="0 0 240 132">
+    <path fill="#d2e4c6" d="M0 0H240V132H0Z"/>
+    <g stroke-width="10" fill="none" stroke-linejoin="round">
+      <path d="M35 40H90V95H35Z" stroke="#377467"/>
+      <path d="M90 40H145V95H90" stroke="#c15b3e"/><path d="M145 40H200V95H145" stroke="#5579a5"/>
+    </g>
+    <path d="M35 40H201M35 95H201" stroke="#fff4be" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 54.9"/>
+  </symbol>
+  <symbol id="geser" viewBox="0 0 240 132">
+    <path fill="#e4d9f1" d="M0 0H240V132H0Z"/><path fill="url(#grid)" d="M0 0H240V132H0Z"/>
+    <g stroke-linejoin="round" stroke-width="3">
+      <path d="M32 112L64 48L112 112Z" fill="#fff9db" stroke="#614977" stroke-dasharray="6 4"/>
+      <path d="M128 80L160 16L208 80Z" fill="#68bda8" stroke="#285054"/>
+      <path d="M80 66L126 49M114 43L126 49L120 62" fill="none" stroke="#984029"/>
+    </g>
+  </symbol>
+</svg>

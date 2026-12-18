@@ -6,7 +6,22 @@ Ruang belajar inklusif berbahasa Indonesia khusus jenjang SD dan SMP untuk siswa
 
 Di halaman **Materi belajar**, pilih jenjang, kelas, dan mata pelajaran, lalu buka modul. Setiap kelas menampilkan jumlah modulnya sendiri, tanpa menghitung UTS dan UAS. Semua modul bawaan dari kelas 1 SD hingga 9 SMP memiliki sesi animasi. Tiap adegan menjelaskan satu konsep. Siswa bisa memutar narasi, membaca transkrip, mengatur kecepatan, atau memilih **Kurangi gerak**. Tombol **Coba animasi belajar** di beranda menyediakan sembilan materi pilihan yang dapat dicoba sebelum masuk.
 
-Narasi memakai pilihan suara Indonesia yang sama dengan **Bacakan soal**. Jika suara perangkat tidak tersedia, aplikasi memakai rekaman contoh atau menghasilkan suara Indonesia di perangkat. Setiap modul bawaan berisi 12 soal latihan. Guru dapat menerbitkan modul kelas dengan 10–15 soal. Skor dihitung dari seluruh jawaban dalam latihan. UTS dan UAS mengikuti paket ujiannya masing-masing.
+Narasi interaktif memakai pilihan suara Indonesia yang sama dengan **Bacakan soal**. Jika suara perangkat tidak tersedia, aplikasi memakai rekaman contoh atau menghasilkan suara Indonesia di perangkat. Setiap modul bawaan berisi 12 soal latihan. Guru dapat menerbitkan modul kelas dengan 10–15 soal. Skor dihitung dari seluruh jawaban dalam latihan. UTS dan UAS mengikuti paket ujiannya masing-masing.
+
+### Video setiap modul
+
+Pilih sampul di rak animasi atau buka **Mode Video** di sesi belajar. Setiap video memuat ilustrasi, narasi sintetis bahasa Indonesia, dan teks yang tetap terbaca saat diunduh. Pemutar menyediakan takarir WebVTT serta navigasi per adegan. Hanya video yang dipilih yang dimuat. Jika video belum tersedia atau isi materi sudah diubah guru, siswa tetap bisa mengikuti animasi interaktif.
+
+Netlify menjalankan perintah berikut setelah menyiapkan arsip kode sumber. Untuk membuat video di komputer sendiri, gunakan Node.js 22 dan jalankan dari akar proyek.
+
+```sh
+cd frontend
+npm ci
+npm run build
+npm run build:films
+```
+
+Perintah terakhir merender MP4 ke `dist/films/` dan menulis waktu setiap adegan ke `times.json`. Untuk mencoba dua video saja, ganti baris terakhir dengan `npm run build:films -- air kupu`. Jalankan proses ini setelah build antarmuka karena Vite mengosongkan direktori `dist/`. Sembilan demonstrasi di beranda memakai resolusi 1280 × 720. Modul lainnya memakai animasi buku bergambar 768 × 432 agar hemat data. Render memakai eSpeak NG lokal dan FFmpeg tanpa kunci layanan AI. Git menyimpan gambar, materi, dan kode pembuat video. Berkas MP4 dihasilkan saat deploy.
 
 ## Coba alur lengkap
 

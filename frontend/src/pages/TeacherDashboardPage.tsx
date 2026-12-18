@@ -58,17 +58,19 @@ export function TeacherDashboard({ user }: { user: User }) {
   const { data: d, error } = useLoad("/dashboard");
   return (
     <>
-      <Title
-        title={"Selamat datang, " + user.full_name}
-        description="Pantau perkembangan siswa dan tinjau materi sebelum terbit."
-      />
-      <div className="actions teacher-actions">
-        <a className="primary" href="#buat">
-          <Plus /> Buat materi adaptif
-        </a>
-        <a className="secondary" href="#ppi">
-          <ClipboardList /> Susun rencana (PPI)
-        </a>
+      <div className="teacher-welcome">
+        <Title
+          title={"Selamat datang, " + user.full_name}
+          description="Pantau perkembangan siswa dan tinjau materi sebelum terbit."
+        />
+        <div className="actions teacher-actions">
+          <a className="primary" href="#buat">
+            <Plus /> Buat materi adaptif
+          </a>
+          <a className="secondary" href="#ppi">
+            <ClipboardList /> Susun rencana (PPI)
+          </a>
+        </div>
       </div>
       <Result data={d} error={error} />
       {d && (

@@ -1,3 +1,4 @@
+import { FilmShelf } from "./FilmShelf";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -37,11 +38,14 @@ import {
   saveGeminiKey,
 } from "./geminiOmniVideo";
 import { drawScene } from "./illustrations";
+import { drawStudy } from "./film";
+import { hasDiagram } from "./conceptIllustration";
 import { lessons, type Lesson, type Topic } from "./lessons";
 import { dedicatedSession, sessionForMaterial } from "./moduleSession";
 import { useSceneNarration } from "./useSceneNarration";
 import {
   generateLessonVideo,
+  publishedFilm,
   getCachedLessonVideo,
   setCachedLessonVideo,
   type GeneratedLessonVideo,
@@ -53,11 +57,13 @@ function Player({
   topic,
   lesson,
   initialRate = 1,
+  startInVideo = false,
   materialId,
 }: {
   topic: Topic | null;
   lesson: Lesson;
   initialRate?: number;
+  startInVideo?: boolean;
   materialId?: number;
 }) {
   const {
@@ -74,16 +80,38 @@ function Player({
   } = useSceneNarration(lesson.frames, initialRate, materialId);
 
   const videoFocusId = useId();
-  const cacheKey = `${topic ?? "module"}:${materialId ?? lesson.name}:${speed}`;
+  const cacheKey = JSON.stringify([topic, materialId, lesson.frames]);
+  const [film, setFilm] = useState<GeneratedLessonVideo | null>(null);
+  const [filmLoading, setFilmLoading] = useState(!!topic || !!lesson.filmId);
+  useEffect(() => {
+    let alive = true;
+    let url: string | undefined;
+    void publishedFilm(lesson, topic).then((movie) => {
+      if (!alive) {
+        if (movie) URL.revokeObjectURL(movie.vttUrl);
+        return;
+      }
+      url = movie?.vttUrl;
+      setFilm(movie);
+      setFilmLoading(false);
+    });
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [lesson, topic]);
 
   const mediaQuery = "(prefers-reduced-motion: reduce)";
   const [reduced, setReduced] = useState(
     () => window.matchMedia(mediaQuery).matches,
   );
-  const [viewMode, setViewMode] = useState<"interactive" | "video">("interactive");
-  const [generated, setGenerated] = useState<GeneratedLessonVideo | null>(() =>
+  const [viewMode, setViewMode] = useState<"interactive" | "video">(
+    startInVideo ? "video" : "interactive",
+  );
+  const [custom, setGenerated] = useState<GeneratedLessonVideo | null>(() =>
     getCachedLessonVideo(cacheKey),
   );
+  const generated = custom ?? film;
   const [videoStep, setVideoStep] = useState(0);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [renderProgress, setRenderProgress] =
@@ -155,13 +183,10 @@ function Player({
     });
   }
 
-  function findChapterAtTime(
-    videoObj: GeneratedLessonVideo,
-    timeSec: number,
-  ) {
+  function findChapterAtTime(videoObj: GeneratedLessonVideo, timeSec: number) {
     return (
       videoObj.chapters.find(
-        (ch) => timeSec >= ch.startSec && timeSec < ch.endSec + 0.05,
+        (ch) => timeSec >= ch.startSec && timeSec < ch.endSec,
       ) || videoObj.chapters[videoObj.chapters.length - 1]
     );
   }
@@ -212,7 +237,23 @@ function Player({
       last = -Infinity;
     function paint() {
       if (!mounted || !surface) return;
-      drawScene(surface, topic, index, reduced ? 1 : progress(), lesson);
+      const t = reduced ? 1 : progress();
+      if (!topic && !hasDiagram(lesson, lesson.frames[index])) {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.round((surface.clientWidth || 720) * ratio);
+        const h = Math.round((surface.clientHeight || 430) * ratio);
+        if (surface.width !== w || surface.height !== h) {
+          surface.width = w;
+          surface.height = h;
+        }
+        const brush = surface.getContext("2d");
+        if (brush) {
+          brush.setTransform(w / 960, 0, 0, h / 560, 0, h / 8);
+          brush.fillStyle = "#efe5ce";
+          brush.fillRect(0, -70, 960, 560);
+          drawStudy(brush, lesson, index, t);
+        }
+      } else drawScene(surface, topic, index, t, lesson);
     }
     function tick(time: number) {
       if (time - last >= 33) {
@@ -259,7 +300,7 @@ function Player({
         lesson,
         topic,
         materialId,
-        speechRate: speed,
+        speechRate: 1,
         forceRegenerate,
         onProgress: setRenderProgress,
         signal: ctrl.signal,
@@ -346,7 +387,7 @@ function Player({
       const el = videoRef.current;
       const ch = generated.chapters[clamped];
       if (el && ch) {
-        el.currentTime = ch.startSec;
+        el.currentTime = ch.startSec + 0.001;
       }
     } else {
       selectStep(clamped);
@@ -394,10 +435,13 @@ function Player({
               type="button"
               className={inVideoView ? "is-active" : ""}
               aria-pressed={inVideoView}
+              disabled={filmLoading || !!renderProgress}
               onClick={() => {
                 pause();
-                if (generated) setViewMode("video");
-                else void handleGenerateStudioVideo(false);
+                if (generated) {
+                  if (!inVideoView) setVideoStep(0);
+                  setViewMode("video");
+                } else void handleGenerateStudioVideo(false);
               }}
             >
               <Film size={14} /> Mode Video
@@ -413,14 +457,14 @@ function Player({
               onClick={() =>
                 renderProgress
                   ? cancelRender()
-                  : void handleGenerateStudioVideo(!!generated)
+                  : void handleGenerateStudioVideo(!!custom)
               }
             >
               {renderProgress ? (
                 <>
                   <X size={15} /> Batal ({renderProgress.percent}%)
                 </>
-              ) : generated ? (
+              ) : custom ? (
                 <>
                   <RefreshCw size={15} /> Render ulang video
                 </>
@@ -431,7 +475,7 @@ function Player({
               )}
             </button>
 
-            {generated && !renderProgress && (
+            {inVideoView && generated && !renderProgress && (
               <a
                 className="edu-download-btn"
                 href={generated.videoUrl}
@@ -460,26 +504,47 @@ function Player({
             hidden={inVideoView}
           />
           {inVideoView && generated && (
-            <div className="edu-video-wrap">
+            <div
+              className={
+                "edu-video-wrap" +
+                (generated.source === "gemini-omni" ? "" : " with-captions")
+              }
+            >
               <video
+                key={generated.videoUrl}
                 ref={videoRef}
+                onError={() => {
+                  stopSyncedVideoSpeech();
+                  releaseAudioFocus(videoFocusId);
+                  setVideoPlaying(false);
+                  setViewMode("interactive");
+                  if (generated.source === "catalog") setFilm(null);
+                  else setGenerated(null);
+                  setVideoError(
+                    "Video belum bisa dimuat. Putar sesi interaktif atau buat video di perangkat ini.",
+                  );
+                }}
                 className="edu-cinema-video"
                 src={generated.videoUrl}
                 controls
                 playsInline
-                preload="metadata"
+                preload="auto"
                 aria-label={"Video pembelajaran " + lesson.name}
                 onLoadedMetadata={(e) => {
                   e.currentTarget.playbackRate = speed;
                 }}
                 onPlay={(e) => {
                   pause();
+                  setVideoError("");
                   setVideoPlaying(true);
                   claimAudioFocus(videoFocusId, () => {
                     stopSyncedVideoSpeech();
                     videoRef.current?.pause();
                   });
-                  const ch = findChapterAtTime(generated, e.currentTarget.currentTime);
+                  const ch = findChapterAtTime(
+                    generated,
+                    e.currentTarget.currentTime,
+                  );
                   if (ch) {
                     setVideoStep(ch.index);
                     speakSyncedVideoChapter(generated, ch.index, speed);
@@ -496,7 +561,10 @@ function Player({
                   releaseAudioFocus(videoFocusId);
                 }}
                 onSeeked={(e) => {
-                  const ch = findChapterAtTime(generated, e.currentTarget.currentTime);
+                  const ch = findChapterAtTime(
+                    generated,
+                    e.currentTarget.currentTime,
+                  );
                   if (ch) {
                     setVideoStep(ch.index);
                     if (!e.currentTarget.paused && !e.currentTarget.muted) {
@@ -509,7 +577,10 @@ function Player({
                   if (e.currentTarget.muted) {
                     stopSyncedVideoSpeech();
                   } else if (!e.currentTarget.paused) {
-                    const ch = findChapterAtTime(generated, e.currentTarget.currentTime);
+                    const ch = findChapterAtTime(
+                      generated,
+                      e.currentTarget.currentTime,
+                    );
                     if (ch) {
                       spokenChapterRef.current = -1;
                       speakSyncedVideoChapter(generated, ch.index, speed);
@@ -517,7 +588,10 @@ function Player({
                   }
                 }}
                 onTimeUpdate={(e) => {
-                  const ch = findChapterAtTime(generated, e.currentTarget.currentTime);
+                  const ch = findChapterAtTime(
+                    generated,
+                    e.currentTarget.currentTime,
+                  );
                   if (!ch) return;
                   if (ch.index !== videoStep) {
                     setVideoStep(ch.index);
@@ -539,18 +613,20 @@ function Player({
                   label="Bahasa Indonesia"
                 />
               </video>
-              <span className="edu-video-badge">
-                <Film size={13} />
-                {generated.source === "gemini-omni"
-                  ? "Gemini Omni 1.2 AI · MP4"
-                  : generated.narrationMode === "synced-speech"
-                    ? `Video Kreatif HD · Suara Soal`
-                    : `Video Kreatif HD · ${generated.extension.toUpperCase()}`}
-              </span>
+              {generated.source !== "catalog" && (
+                <span className="edu-video-badge">
+                  <Film size={13} />
+                  {generated.source === "gemini-omni"
+                    ? "Gemini Omni 1.2 AI · MP4"
+                    : generated.narrationMode === "synced-speech"
+                      ? `Video Kreatif HD · Suara Soal`
+                      : `Video Kreatif HD · ${generated.extension.toUpperCase()}`}
+                </span>
+              )}
             </div>
           )}
 
-          {!inVideoView && (
+          {!inVideoView && topic && (
             <span className="edu-stage-label">
               {topic === "air" ? (
                 <CloudRain size={15} />
@@ -564,7 +640,11 @@ function Player({
           )}
 
           {renderProgress && (
-            <div className="edu-render-overlay" role="status" aria-live="polite">
+            <div
+              className="edu-render-overlay"
+              role="status"
+              aria-live="polite"
+            >
               <div className="edu-render-card">
                 <div className="edu-render-head">
                   <LoaderCircle size={18} className="spin" />
@@ -574,8 +654,8 @@ function Player({
                   <span style={{ width: `${renderProgress.percent}%` }} />
                 </div>
                 <small>
-                  Menyatukan visual HD, sulih suara Bahasa Indonesia, dan takarir
-                  otomatis ({renderProgress.percent}%)
+                  Menyatukan visual HD, sulih suara Bahasa Indonesia, dan
+                  takarir otomatis ({renderProgress.percent}%)
                 </small>
               </div>
             </div>
@@ -589,7 +669,11 @@ function Player({
             onClick={() => {
               if (inVideoView && videoRef.current) {
                 if (videoRef.current.paused) {
-                  void videoRef.current.play().catch(() => {});
+                  void videoRef.current.play().catch(() => {
+                    setVideoError(
+                      "Pemutaran tertunda. Coba lagi atau pilih Interaktif.",
+                    );
+                  });
                 } else {
                   stopSyncedVideoSpeech();
                   videoRef.current.pause();
@@ -649,8 +733,9 @@ function Player({
                   <Sparkles size={15} /> Gemini Omni 1.2 Flash Video Studio
                 </strong>
                 <p>
-                  Opsional: buat video generatif AI (.mp4) langsung dari skenario
-                  modul ini. Kunci API hanya disimpan di sesi peramban ini.
+                  Opsional: buat video generatif AI (.mp4) langsung dari
+                  skenario modul ini. Kunci API hanya disimpan di sesi peramban
+                  ini.
                 </p>
               </div>
               <button
@@ -715,7 +800,9 @@ function Player({
               <button
                 type="button"
                 className="edu-omni-reset"
-                onClick={() => setOmniPrompt(buildEducationalOmniPrompt(lesson))}
+                onClick={() =>
+                  setOmniPrompt(buildEducationalOmniPrompt(lesson))
+                }
               >
                 Reset skenario modul
               </button>
@@ -797,25 +884,31 @@ function Player({
                 ))}
             </select>
           </label>
-          <label className="edu-reduced">
-            <input
-              type="checkbox"
-              checked={reduced}
-              onChange={(e) => setReduced(e.target.checked)}
-            />{" "}
-            Kurangi gerak
-          </label>
+          {!inVideoView && (
+            <label className="edu-reduced">
+              <input
+                type="checkbox"
+                checked={reduced}
+                onChange={(e) => setReduced(e.target.checked)}
+              />{" "}
+              Kurangi gerak
+            </label>
+          )}
         </div>
         <p className="edu-player-status" role="status">
           {inVideoView && generated
-            ? generated.narrationMode === "synced-speech"
-              ? `Video kreatif siap diputar (${generated.chapters.length} adegan · memakai suara pembaca soal & takarir Bahasa Indonesia).`
-              : `Video kreatif siap diputar dan diunduh (${generated.chapters.length} adegan · takarir Bahasa Indonesia aktif).`
-            : status === "error"
-              ? "Rekaman gagal diputar. Coba lagi atau gunakan Langkah berikutnya untuk membaca."
-              : status === "done"
-                ? "Sesi selesai."
-                : ""}
+            ? generated.source === "catalog"
+              ? `Video ${Math.ceil(generated.durationSec)} detik dengan narasi dan takarir Indonesia.`
+              : generated.narrationMode === "synced-speech"
+                ? `Video kreatif siap diputar (${generated.chapters.length} adegan · memakai suara pembaca soal & takarir Bahasa Indonesia).`
+                : `Video kreatif siap diputar dan diunduh (${generated.chapters.length} adegan · takarir Bahasa Indonesia aktif).`
+            : status === "ready" && film
+              ? `Pilih Mode Video untuk menonton film ${Math.ceil(film.durationSec)} detik.`
+              : status === "error"
+                ? "Rekaman gagal diputar. Coba lagi atau gunakan Langkah berikutnya untuk membaca."
+                : status === "done"
+                  ? "Sesi selesai."
+                  : ""}
         </p>
       </div>
       <details className="edu-transcript">
@@ -838,6 +931,16 @@ function Player({
 
 export function AnimationLibrary() {
   const [topic, setTopic] = useState<Topic>("air");
+  const [selection, setSelection] = useState(0);
+  const player = useRef<HTMLDivElement>(null);
+  function openFilm(key: Topic) {
+    setTopic(key);
+    setSelection((n) => n + 1);
+    requestAnimationFrame(() => {
+      player.current?.focus({ preventScroll: true });
+      player.current?.scrollIntoView({ block: "nearest" });
+    });
+  }
   return (
     <section className="edu-library" aria-labelledby="sesi-animasi-title">
       <div className="edu-section-head">
@@ -846,14 +949,14 @@ export function AnimationLibrary() {
             Belajar lewat animasi
           </h2>
           <p className="edu-section-sub">
-            Coba satu pelajaran dengan narasi dan transkrip tanpa perlu masuk.
+            Pilih cerita, dengarkan narasi, atau ikuti langkahnya satu per satu.
           </p>
         </div>
         <label className="edu-grade-picker">
           Pilih kelas
           <select
             value={topic}
-            onChange={(e) => setTopic(e.target.value as Topic)}
+            onChange={(e) => openFilm(e.target.value as Topic)}
           >
             {(Object.entries(lessons) as [Topic, (typeof lessons)[Topic]][])
               .sort(([, a], [, b]) => a.grade - b.grade)
@@ -866,7 +969,21 @@ export function AnimationLibrary() {
           </select>
         </label>
       </div>
-      <Player key={topic} topic={topic} lesson={lessons[topic]} />
+      <FilmShelf topic={topic} select={openFilm} />
+      <div
+        ref={player}
+        tabIndex={-1}
+        className="screening"
+        role="region"
+        aria-label={lessons[topic].name}
+      >
+        <Player
+          key={selection}
+          topic={topic}
+          lesson={lessons[topic]}
+          startInVideo={selection > 0}
+        />
+      </div>
     </section>
   );
 }

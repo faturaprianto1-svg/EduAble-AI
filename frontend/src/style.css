@@ -1711,3 +1711,191 @@ button.primary .tab-count-pill {
 .tts-row button.secondary {
   min-inline-size: min(100%, 7rem);
 }
+
+/* An illustrated workbook cover and a shelf of real lesson previews. */
+.landing {
+  background: linear-gradient(
+    180deg,
+    #f8f2fb 0,
+    #fffaf1 34rem,
+    var(--paper) 50rem
+  );
+}
+.public-head {
+  border-bottom: 1px solid #57326920;
+}
+.public-head nav .secondary {
+  background: transparent;
+  border-color: var(--purple);
+}
+.public-head nav .secondary:hover {
+  background: var(--light);
+}
+.hero {
+  position: relative;
+  padding-block: clamp(2.5rem, 4.5vw, 4.5rem);
+  border-bottom: none;
+}
+.hero-art {
+  position: relative;
+  isolation: isolate;
+  margin: 0 1.2rem 0 0.65rem;
+}
+.hero-art img {
+  position: relative;
+  border: 7px solid #fff;
+  outline: 1px solid #52376426;
+  border-radius: 2rem 4.5rem 2rem 2rem;
+  box-shadow: 0 8px 16px #52376419;
+}
+.hero-art::before {
+  content: "";
+  position: absolute;
+  inset: 3% -1.7% -2.5% 1.8%;
+  transform: rotate(3deg);
+  background: #ddcfec;
+  border-radius: 1.65rem 4.5rem 1.65rem 2rem;
+}
+.tape {
+  position: absolute;
+  top: 2.5%;
+  left: -4%;
+  transform: rotate(-27deg);
+  height: clamp(1.35rem, 2.4vw, 2.1rem);
+  width: 25%;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    90deg,
+    #ffd473d9 0 8px,
+    #ffd880da 8px 11px
+  );
+  clip-path: polygon(
+    1% 0,
+    100% 0,
+    98% 18%,
+    100% 35%,
+    98% 52%,
+    100% 75%,
+    98% 85%,
+    100% 100%,
+    0 100%,
+    2% 85%,
+    0 70%,
+    2% 50%,
+    0 32%,
+    2% 14%
+  );
+}
+.flight {
+  position: absolute;
+  width: min(45%, 15rem);
+  aspect-ratio: 290/116;
+  bottom: -6%;
+  right: -4%;
+  z-index: 1;
+  background: url("/pesawat.svg") center/contain no-repeat;
+  filter: drop-shadow(0 1px 0 white);
+  pointer-events: none;
+}
+.hero h1 {
+  font-size: clamp(2.35rem, 4.9vw, 4.35rem);
+}
+.hero .primary {
+  box-shadow: 0 3px 0 var(--purple-deep);
+}
+.hero .primary:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.registration {
+  border-top: 1px solid var(--line);
+  margin-top: 3.4rem;
+  gap: clamp(1.5rem, 3vw, 3.8rem);
+}
+.registration h2 img {
+  display: block;
+  width: 11rem;
+  height: auto;
+  margin-top: 1rem;
+}
+.registration h3 {
+  font-size: 1.45rem;
+}
+.registration h2 + div,
+.registration div + div {
+  padding: 1.5rem;
+  border-radius: 1.5rem 0.4rem 1.5rem 1.5rem;
+  background: var(--math-bg);
+  color: var(--ink);
+}
+.registration div + div {
+  background: var(--light);
+}
+.registration p {
+  color: var(--ink);
+}
+.teacher-welcome {
+  padding: clamp(1rem, 2.25vw, 2rem);
+  margin-bottom: 1.65rem;
+  background: #efe6f8 url("/alat-belajar.svg") right 3% center / 23% auto
+    no-repeat;
+  border-radius: 1.25rem;
+}
+.teacher-welcome .title-row {
+  padding-right: 24%;
+  margin-bottom: 1rem;
+}
+.teacher-welcome .title-row h1 {
+  font-size: clamp(2rem, 3.2vw, 3.15rem);
+}
+.teacher-welcome .teacher-actions {
+  margin: 0;
+}
+.high .landing,
+.high .registration h2 + div,
+.high .registration div + div,
+.high .teacher-welcome {
+  background: Canvas;
+  color: CanvasText;
+}
+.high :is(.flight, .tape, .hero-art:before) {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .registration h2 img {
+    display: none;
+  }
+  .hero-art {
+    margin-right: 0.75rem;
+  }
+}
+@media (max-width: 760px) {
+  .hero {
+    padding-block: 1.65rem 2.75rem;
+    gap: 1.4rem;
+  }
+  .hero h1 {
+    font-size: clamp(2.25rem, 10.2vw, 3.5rem);
+  }
+  .hero-art {
+    margin-inline: 0.55rem 0.85rem;
+  }
+  .hero-art img {
+    border-width: 5px;
+    border-radius: 1.35rem 3rem 1.35rem 1.35rem;
+  }
+  .hero-copy p {
+    margin-block: 1.3rem 1rem;
+  }
+  .registration {
+    margin-top: 2rem;
+  }
+}
+@container workspace (max-width: 60rem) {
+  .teacher-welcome {
+    background-image: none;
+  }
+  .teacher-welcome .title-row {
+    padding: 0;
+  }
+}

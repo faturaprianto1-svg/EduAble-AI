@@ -45,8 +45,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  font:
-    600 0.94rem/1.3 var(--font-body);
+  font: 600 0.94rem/1.3 var(--font-body);
 }
 .edu-picker button {
   padding: 0.5rem 0.85rem;
@@ -154,8 +153,7 @@
   opacity: 0.4;
 }
 .edu-stepping span {
-  font:
-    500 0.9rem var(--font-body);
+  font: 500 0.9rem var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 .edu-script {
@@ -180,16 +178,14 @@
 }
 .edu-script h3,
 .reading .edu-script h3 {
-  font:
-    700 clamp(1.65rem, 2.9vw, 2.8rem) / 1.12 var(--font-heading);
+  font: 700 clamp(1.65rem, 2.9vw, 2.8rem) / 1.12 var(--font-heading);
   letter-spacing: -0.045em;
   margin: 0.7rem 0;
   color: var(--scene-ink);
 }
 .edu-caption,
 .reading .edu-caption {
-  font:
-    400 var(--reading-size)/var(--reading-leading) var(--font-body);
+  font: 400 var(--reading-size) / var(--reading-leading) var(--font-body);
   color: #534851;
   margin: 0.1rem 0 0.7rem;
   max-width: 36em;
@@ -239,8 +235,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font:
-    500 0.875rem var(--font-body);
+  font: 500 0.875rem var(--font-body);
   color: #544955;
   cursor: pointer;
 }
@@ -831,5 +826,264 @@
   }
   .edu-timeline {
     flex-wrap: wrap;
+  }
+}
+
+.landing .edu-library {
+  margin: 0.7rem 0 0;
+  position: relative;
+}
+#sesi-animasi-title {
+  scroll-margin-block-start: 1rem;
+}
+.edu-library .edu-section-head {
+  margin: 0 0 1rem;
+  align-items: center;
+  padding-right: 7.8rem;
+}
+.edu-library .edu-grade-picker {
+  margin: 0;
+  max-width: min(34%, 19rem);
+}
+.edu-library .edu-section-copy {
+  flex: 1;
+}
+.edu-library .edu-section-sub {
+  font-size: 1.065rem;
+}
+.film-shelf {
+  container-type: inline-size;
+}
+.film-strip {
+  display: grid;
+  gap: 1rem;
+  position: relative;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 4rem) / 5);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: #cec0d8 transparent;
+  padding: 0.5rem 0 1rem;
+  margin-bottom: 1.25rem;
+}
+.film-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 0 0 0.55rem;
+  text-align: left;
+  line-height: 1.18;
+  scroll-snap-align: start;
+  min-width: 0;
+  border-radius: 1rem;
+}
+.film-choice:focus-visible {
+  outline-offset: -3px;
+}
+.film-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240/132;
+  display: block;
+}
+.film-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--light);
+}
+.film-preview > span {
+  position: absolute;
+  bottom: 0.55rem;
+  right: 0.55rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #2b193bd9;
+}
+.film-choice[aria-pressed="true"] .film-preview::after,
+.film-choice:hover .film-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--purple);
+  border-radius: inherit;
+}
+.film-choice[aria-pressed="true"] .film-preview > span {
+  background: var(--purple);
+}
+.film-choice strong {
+  font: 700 1.18rem/1.2 var(--font-heading);
+  padding: 0 0.45rem;
+  letter-spacing: -0.02em;
+}
+.film-grade {
+  color: var(--purple);
+  font-size: 0.9rem;
+  display: block;
+  padding: 0.7rem 0.45rem 0.25rem;
+}
+.film-arrows {
+  position: absolute;
+  top: 1.2rem;
+  right: 0;
+  display: flex;
+  gap: 0.5rem;
+}
+.film-arrows button {
+  border-radius: 50%;
+  color: var(--purple);
+}
+.screening {
+  scroll-margin-block: 1rem;
+  border-radius: 1.4rem;
+}
+.screening:focus {
+  outline: none;
+}
+.screening:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 4px;
+}
+.edu-player .edu-studio-bar {
+  background: #382348;
+  padding: 0.68rem 0.75rem;
+}
+.edu-player .edu-controls {
+  background: #382348;
+}
+.edu-player .edu-art {
+  background: #ede5d7;
+}
+.edu-player .edu-art.is-video {
+  background: #221b32;
+}
+.edu-player .edu-play {
+  min-height: 44px;
+}
+.edu-player .edu-stepping button {
+  height: 44px;
+  width: 44px;
+}
+.edu-player .edu-studio-actions :is(button, a),
+.edu-player .edu-mode-switch button {
+  min-height: 40px;
+}
+.edu-stage .edu-art video {
+  max-height: none;
+}
+.edu-stage .edu-art canvas {
+  max-width: 100%;
+}
+.high .edu-player .edu-studio-bar {
+  background: Canvas;
+}
+.high .film-choice[aria-pressed="true"] {
+  background: CanvasText;
+  color: Canvas;
+}
+.high .film-choice[aria-pressed="true"] .film-grade {
+  color: Canvas;
+}
+@container (max-width:62rem) {
+  .film-strip {
+    grid-auto-columns: calc((100% - 3rem) / 4);
+  }
+}
+@container (max-width:49rem) {
+  .film-strip {
+    grid-auto-columns: calc((100% - 2rem) / 3);
+  }
+}
+@container (max-width:34rem) {
+  .film-strip {
+    grid-auto-columns: calc((100% - 1.65rem) / 2);
+    gap: 0.75rem;
+  }
+  .film-choice strong {
+    font-size: 1.02rem;
+  }
+  .film-preview > span {
+    width: 1.65rem;
+    height: 1.65rem;
+    bottom: 0.35rem;
+    right: 0.35rem;
+  }
+}
+@media (max-width: 860px) {
+  .edu-library .edu-section-head {
+    padding-right: 0;
+    align-items: stretch;
+    flex-direction: column;
+    margin-bottom: 0.6rem;
+  }
+  .edu-library .edu-grade-picker {
+    width: calc(100% - 7rem);
+    max-width: none;
+  }
+  .film-arrows {
+    top: auto;
+    transform: translateY(calc(-100% - 0.6rem));
+  }
+  .film-shelf {
+    position: relative;
+  }
+  .film-arrows {
+    top: 0;
+  }
+  .edu-library .edu-section-sub {
+    font-size: 0.96rem;
+  }
+  .film-strip {
+    margin-bottom: 0.65rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-strip {
+    scroll-behavior: smooth;
+  }
+  .film-choice .film-cover {
+    transition: transform 0.18s ease;
+  }
+  .film-choice:hover .film-cover {
+    transform: scale(1.045);
+  }
+}
+
+/* Keep the browser's transport bar outside the illustrated caption band. */
+.edu-video-wrap.with-captions {
+  container-type: inline-size;
+  background: #221b32;
+}
+.with-captions .edu-cinema-video:not(:fullscreen) {
+  height: calc(56.25cqi + 4rem);
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center top;
+  background: #221b32;
+}
+.with-captions .edu-video-badge {
+  position: static;
+  margin: 0 auto 0.5rem;
+}
+.edu-player .edu-stepping button:hover:enabled {
+  background: #5d4271;
+}
+.high .edu-player .edu-play {
+  color: white;
+}
+.high .edu-stage .edu-art {
+  background: Canvas;
+}
+
+@container (max-width:21rem) {
+  .film-strip {
+    grid-auto-columns: 69%;
   }
 }

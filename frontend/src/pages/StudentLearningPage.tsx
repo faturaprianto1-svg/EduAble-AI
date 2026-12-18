@@ -1,5 +1,6 @@
 import { ModuleAnimation } from "../components/animated/AnimatedLesson";
-import { lessons } from "../components/animated/lessons";
+import { Cover } from "../components/animated/FilmShelf";
+import { lessons, type Topic } from "../components/animated/lessons";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -49,7 +50,10 @@ import {
 } from "../services/api";
 
 function makeSubmissionId() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -176,13 +180,7 @@ function formatQuestionSpeech(
   return `Nomor ${index + 1}, ${cleanQ}${endPunct} ${choices}.`;
 }
 
-function Exercise({
-  m,
-  onCompleted,
-}: {
-  m: Data;
-  onCompleted?: () => void;
-}) {
+function Exercise({ m, onCompleted }: { m: Data; onCompleted?: () => void }) {
   const { p } = usePrefs();
   const [answers, set] = useState<Record<number, number>>({}),
     [useMain, setUseMain] = useState(false),
@@ -235,25 +233,28 @@ function Exercise({
         </span>
       </div>
 
-      {!isExam && m.reinforcement && Array.isArray(m.main_questions) && m.main_questions.length > 0 && (
-        <div className="inset" style={{ marginBottom: "1rem" }}>
-          <strong>Pilihan set latihan</strong>
-          <p className="sub">
-            {useMain
-              ? `Kamu sedang membuka set latihan utama (${mainQs.length} soal).`
-              : `Kamu mendapat latihan penguatan singkat. Kamu tetap bisa membuka set utama (${mainQs.length} soal) kapan saja.`}
-          </p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => switchExerciseSet(!useMain)}
-          >
-            {useMain
-              ? "Kembali ke latihan penguatan"
-              : `Buka latihan utama (${mainQs.length} soal)`}
-          </button>
-        </div>
-      )}
+      {!isExam &&
+        m.reinforcement &&
+        Array.isArray(m.main_questions) &&
+        m.main_questions.length > 0 && (
+          <div className="inset" style={{ marginBottom: "1rem" }}>
+            <strong>Pilihan set latihan</strong>
+            <p className="sub">
+              {useMain
+                ? `Kamu sedang membuka set latihan utama (${mainQs.length} soal).`
+                : `Kamu mendapat latihan penguatan singkat. Kamu tetap bisa membuka set utama (${mainQs.length} soal) kapan saja.`}
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => switchExerciseSet(!useMain)}
+            >
+              {useMain
+                ? "Kembali ke latihan penguatan"
+                : `Buka latihan utama (${mainQs.length} soal)`}
+            </button>
+          </div>
+        )}
 
       <form
         onSubmit={(e) => {
@@ -334,7 +335,9 @@ function Exercise({
             <div>
               <strong>
                 Skor {result.score} dari 100
-                {isExam ? ` (${examLabel} percobaan ke-${result.attempts})` : ""}
+                {isExam
+                  ? ` (${examLabel} percobaan ke-${result.attempts})`
+                  : ""}
               </strong>
               <p className="score-sub">
                 {result.score >= 80
@@ -343,18 +346,16 @@ function Exercise({
               </p>
             </div>
           </div>
-          {Array.isArray(result.weak_modules) && result.weak_modules.length > 0 && (
-            <p className="sub" style={{ marginTop: "0.5rem" }}>
-              <strong>Topik yang perlu diulang:</strong> Modul{" "}
-              {result.weak_modules.join(", Modul ")}.
-            </p>
-          )}
+          {Array.isArray(result.weak_modules) &&
+            result.weak_modules.length > 0 && (
+              <p className="sub" style={{ marginTop: "0.5rem" }}>
+                <strong>Topik yang perlu diulang:</strong> Modul{" "}
+                {result.weak_modules.join(", Modul ")}.
+              </p>
+            )}
           <div className="score-chips">
             {result.correct.map((v: boolean, i: number) => (
-              <span
-                key={i}
-                className={"chip " + (v ? "ok" : "retry")}
-              >
+              <span key={i} className={"chip " + (v ? "ok" : "retry")}>
                 Soal {i + 1} {v ? "benar" : "perlu diulangi"}
               </span>
             ))}
@@ -524,7 +525,10 @@ function Content({
           </div>
         )}
         {h.auto_caption && a.caption && (
-          <div className="inset lesson-caption" style={{ fontSize: h.caption_size + "rem" }}>
+          <div
+            className="inset lesson-caption"
+            style={{ fontSize: h.caption_size + "rem" }}
+          >
             <strong>Teks keterangan (AI)</strong>
             <p>{caption || "Menunggu segmen rekaman…"}</p>
           </div>
@@ -623,7 +627,84 @@ function SubjectProgress({ modules }: { modules: Data[] }) {
   );
 }
 
+const previewTopics: Topic[] = [
+  "air",
+  "pecahan",
+  "kupu",
+  "neraca",
+  "geser",
+  "pola",
+  "hitung",
+  "puluhan",
+  "garis",
+];
+function Suggestions({
+  list,
+  level,
+  recent,
+}: {
+  list: Data[];
+  level?: LevelChoice;
+  recent: number;
+}) {
+  const last = list.find(
+    (row) =>
+      row.id === recent &&
+      isModule(row) &&
+      (!level || inferItemLevel(row) === level),
+  );
+  const items = previewTopics
+    .flatMap((topic) => {
+      const film = lessons[topic];
+      const row = list.find(
+        (m) =>
+          isModule(m) &&
+          (!level || inferItemLevel(m) === level) &&
+          Number(m.grade) === film.grade &&
+          Number(m.module_number) === film.module &&
+          m.subject_key === film.subject.toLowerCase(),
+      );
+      return row && row !== last ? [{ topic, row }] : [];
+    })
+    .slice(0, 3);
+  if (!last && !items.length) return null;
+  return (
+    <div className="catalog-extra">
+      {last && (
+        <a className="last-opened" href={"#belajar/" + last.id}>
+          <BookOpen aria-hidden="true" />
+          <span>
+            Terakhir dibuka · Kelas {last.grade} {inferItemLevel(last)}
+            <strong>{last.title}</strong>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </a>
+      )}
+      {items.length > 0 && (
+        <>
+          <h2>Animasi pilihan</h2>
+          <div className="quick-films">
+            {items.map(({ topic, row }) => (
+              <a key={topic} href={"#belajar/" + row.id}>
+                <Cover topic={topic} />
+                <span>
+                  Kelas {row.grade} {inferItemLevel(row)}
+                  <strong>{lessons[topic].name}</strong>
+                </span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
+  const recentKey = "eduable.recent." + user.id;
+  const [recent, setRecent] = useState(() =>
+    Number(sessionStorage.getItem(recentKey)),
+  );
   const cacheListKey = "eduable.v2.lesson." + user.id;
   const ctxKey = "eduable.v2.ctx." + user.id;
 
@@ -730,6 +811,10 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
         if (!active) return;
         setDetail(item);
         try {
+          if (isModule(item)) {
+            setRecent(item.id);
+            sessionStorage.setItem(recentKey, String(item.id));
+          }
           sessionStorage.setItem(detailCacheKey, JSON.stringify(item));
         } catch {}
         const itemLevel = inferItemLevel(item);
@@ -844,10 +929,12 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
     return (
       <section className="catalog-start" aria-labelledby="pick-level-title">
         {offlineMessage}
-        <p className="catalog-greeting">Halo, {user.full_name}!</p>
-        <h1 id="pick-level-title" className="stage-title" tabIndex={-1}>
-          Pilih jenjang belajarmu
-        </h1>
+        <div className="catalog-intro">
+          <p className="catalog-greeting">Halo, {user.full_name}!</p>
+          <h1 id="pick-level-title" className="stage-title" tabIndex={-1}>
+            Pilih jenjang belajarmu
+          </h1>
+        </div>
         <div className="level-gate-grid">
           {(["SD", "SMP"] as const).map((level) => (
             <button
@@ -880,6 +967,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
             </button>
           ))}
         </div>
+        <Suggestions list={list} recent={recent} />
       </section>
     );
   }
@@ -936,6 +1024,7 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
             );
           })}
         </div>
+        <Suggestions list={list} recent={recent} level={level} />
       </section>
     );
   }
@@ -1057,10 +1146,17 @@ export function StudentLearningPage({ user, id }: { user: User; id?: number }) {
             className="edu-featured-module"
             href={"#belajar/" + animatedModule.id}
           >
-            <span>
-              <strong>{gradeAnimation.name}</strong>
+            <span className="featured-preview">
+              <Cover
+                topic={
+                  previewTopics.find((t) => lessons[t] === gradeAnimation)!
+                }
+              />
               <span>
-                {gradeAnimation.subject} · Modul {gradeAnimation.module}
+                <strong>{gradeAnimation.name}</strong>
+                <span>
+                  {gradeAnimation.subject} · Modul {gradeAnimation.module}
+                </span>
               </span>
             </span>
             <span>

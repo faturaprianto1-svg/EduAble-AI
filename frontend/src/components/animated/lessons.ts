@@ -20,6 +20,7 @@ export type Lesson = {
   grade: number;
   module: number;
   frames: Frame[];
+  filmId?: string;
 };
 
 export const lessons: Record<Topic, Lesson> = {
@@ -327,3 +328,18 @@ export function lessonTopic(
   if (/\bpecahan\b/.test(subject)) return "pecahan";
   return null;
 }
+
+export const canonicalLessons: Record<Topic, [string, string]> = {
+  hitung: ["Membilang Benda 1 sampai 10", "c6463bb0"],
+  puluhan: ["Bilangan 1 sampai 100 dan Nilai Tempat", "c492fc1d"],
+  kupu: ["Siklus Hidup Makhluk Hidup", "57f51fac"],
+  pecahan: ["Mengenal Pecahan Sederhana", "51678ea7"],
+  air: ["Perjalanan Setetes Air", "4c956532"],
+  garis: ["Bilangan Bulat dan Garis Bilangan", "8ef7f497"],
+  neraca: ["Persamaan Linear Satu Variabel (PLSV)", "acc6bc04"],
+  pola: ["Pola Bilangan dan Barisan Suku", "1986b7a5"],
+  geser: [
+    "Transformasi Geometri: Translasi, Refleksi, Rotasi, Dilatasi",
+    "d0c7650e",
+  ],
+};
