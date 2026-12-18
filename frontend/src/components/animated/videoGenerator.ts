@@ -1,3 +1,4 @@
+import { spokenCaption } from "./spokenCaption";
 import {
   releaseNarrationSource,
   resolveQuestionNarration,
@@ -323,7 +324,7 @@ export async function generateLessonVideo({
       try {
         const src = await withTimeout(
           resolveQuestionNarration(
-            lesson.frames[i].caption,
+            spokenCaption(lesson.frames[i].caption),
             rate,
             materialId,
             materialId == null,

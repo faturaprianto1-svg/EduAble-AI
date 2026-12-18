@@ -1,3 +1,4 @@
+import { spokenCaption } from "./spokenCaption";
 import { FilmShelf } from "./FilmShelf";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -163,7 +164,7 @@ function Player({
       const el = videoRef.current;
       if (!el || el.paused || el.muted) return;
       const voice = pickFemaleIndonesianVoice(voices);
-      const segments = splitSpeechSegments(ch.caption);
+      const segments = splitSpeechSegments(spokenCaption(ch.caption));
       let segIdx = 0;
 
       const speakNext = () => {

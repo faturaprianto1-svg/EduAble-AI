@@ -1,3 +1,4 @@
+import { spokenCaption } from "./spokenCaption";
 import { localVoiceUrl } from "../../services/offlineNarration";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -88,9 +89,11 @@ export function useSceneNarration(
     setIndex(which);
     update("loading");
     const frame = frames[which];
-    const caption = frame.example
-      ? frame.caption + " Contoh. " + frame.example
-      : frame.caption;
+    const caption = spokenCaption(
+      frame.example
+        ? frame.caption + " Contoh. " + frame.example
+        : frame.caption,
+    );
     const end = () => {
       if (!live()) return;
       window.clearTimeout(startTimer.current);

@@ -22,7 +22,8 @@ const output = process.env.FILM_DIR || "dist/films";
 const scratch = mkdtempSync(join(tmpdir(), "eduable-"));
 const bundle = await build({
   stdin: {
-    contents: 'export * from "./film"; export * from "./lessons"',
+    contents:
+      'export * from "./spokenCaption"; export * from "./film"; export * from "./lessons"',
     resolveDir: join(process.cwd(), dir),
   },
   bundle: true,
@@ -31,7 +32,7 @@ const bundle = await build({
   write: false,
 });
 globalThis.Path2D = Path2D;
-const { paintFilm, lessons, canonicalLessons } = await import(
+const { paintFilm, lessons, canonicalLessons, spokenCaption } = await import(
   "data:text/javascript;base64," +
     Buffer.from(bundle.outputFiles[0].contents).toString("base64")
 );
@@ -115,7 +116,7 @@ function soundtrack(lesson) {
   for (const frame of lesson.frames) {
     let length = 0;
     const pcm = [];
-    voice.synthesize(frame.caption, (samples) => {
+    voice.synthesize(spokenCaption(frame.caption), (samples) => {
       if (samples.length)
         pcm.push(
           Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength),
@@ -215,6 +216,10 @@ async function render({ hash, topic, lesson }, lane) {
       "yuv420p",
       "-threads",
       "1",
+      // Keep decode order equal to display order for variable-length holds.
+      // Otherwise MP4 players can trim the last caption before audio ends.
+      "-bf",
+      topic ? "2" : "0",
       "-preset",
       topic ? "veryfast" : "superfast",
       "-crf",
@@ -243,6 +248,21 @@ async function render({ hash, topic, lesson }, lane) {
   const mp4 = readFileSync(path);
   for (const tag of ["ftyp", "moov", "avc1", "mp4a", "mdat"]) {
     if (!mp4.includes(tag)) throw Error(hash + " missing MP4 tag " + tag);
+  }
+  // FFmpeg writes two version-0 media headers for these short MP4 files.
+  // Reject a truncated track before publishing any chapter timings.
+  let header = 0;
+  for (let stream = 0; stream < 2; stream++) {
+    header = mp4.indexOf("mdhd", header + 1);
+    if (header < 0 || mp4[header + 4] !== 0)
+      throw Error("Invalid media header for " + hash);
+    const seconds =
+      mp4.readUInt32BE(header + 20) / mp4.readUInt32BE(header + 16);
+    if (
+      !Number.isFinite(seconds) ||
+      Math.abs(seconds - offset / timeBase) > 0.2
+    )
+      throw Error("Incorrect media duration for " + hash);
   }
   return [...starts, offset / timeBase].map((n) => Number(n.toFixed(3)));
 }

@@ -1,3 +1,4 @@
+import { spokenCaption } from "../src/components/animated/spokenCaption";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { lessonTopic } from "../src/components/animated/lessons";
@@ -426,4 +427,20 @@ test("Sampul animasi memilih kelas yang sesuai dan tetap dapat dipakai tanpa MP4
   await expect(
     page.getByRole("heading", { name: "Tentukan titik awal" }),
   ).toBeVisible();
+});
+
+test("Narasi membacakan operasi dan satuan tanpa mengubah teks pada video", () => {
+  expect(spokenCaption("Keliling = 2 π r, Luas = π r².")).toBe(
+    "Keliling sama dengan 2 kali pi kali er, Luas sama dengan pi kali er kuadrat.",
+  );
+  expect(spokenCaption("5 x 5 = 25 cm²")).toBe(
+    "5 kali 5 sama dengan 25 sentimeter kuadrat",
+  );
+  expect(spokenCaption("1/3 + 2/3 = 3/3")).toBe(
+    "1 per 3 ditambah 2 per 3 sama dengan 3 per 3",
+  );
+  expect(spokenCaption("12 > 8")).toBe("12 lebih besar dari 8");
+  expect(spokenCaption("Tari daerah dan tari kreasi.")).toBe(
+    "Tari daerah dan tari kreasi.",
+  );
 });
