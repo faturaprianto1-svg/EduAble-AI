@@ -1,7 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "python3 scripts/bundle_source.py && cd frontend && npm ci && npm run build && npm run build:films"
+  command = '''python3 scripts/bundle_source.py && cd frontend && npm ci && npm run build && npm run build:films && printf '%s\n' "$COMMIT_REF" > dist/commit.txt'''
   publish = "frontend/dist"
 
 [build.environment]
