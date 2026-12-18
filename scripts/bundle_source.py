@@ -8,6 +8,9 @@ dest = root / "frontend/public/EduAble-AI.zip"
 skip = {
     ".git",
     ".openai",
+    ".netlify",
+    ".vercel",
+    ".wrangler",
     ".env",
     ".venv",
     "storage",
@@ -25,6 +28,7 @@ with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, compresslevel=7) as out:
         for path in sorted(directory.iterdir()):
             if (
                 path.name in skip
+                or (path.name.startswith(".env.") and path != root / ".env.example")
                 or path == dest
                 or path.suffix in {".pyc", ".sqlite", ".log"}
                 or path.is_symlink()

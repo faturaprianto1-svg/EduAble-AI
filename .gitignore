@@ -12,3 +12,8 @@ playwright-report/
 .sites/
 frontend/public/engine/
 frontend/public/EduAble-AI.zip
+.vercel/
+.wrangler/
+.env.*
+!.env.example
+.netlify/
