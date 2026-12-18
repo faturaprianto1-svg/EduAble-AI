@@ -4,7 +4,7 @@ async function loginAs(p: Page, username: string) {
   await p.goto("/");
   await p.getByRole("button", { name: "Masuk ke akun" }).click();
   await p.getByLabel("Username").fill(username);
-  await p.getByRole("textbox", { name: /Kata sandi/ }).fill("BelajarDemo!26");
+  await p.getByLabel("Kata sandi", { exact: true }).fill("BelajarDemo!26");
   await p.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(p.locator(".app-head")).toBeVisible({ timeout: 30000 });
 }
@@ -36,6 +36,7 @@ test("Halaman masuk dan navigasi seluler", async ({ page }) => {
 test("Guru, tinjauan draf, terbit, lalu siswa membaca", async ({ page }) => {
   await loginAs(page, "guru");
   await expect(page.getByText("Ringkasan minggu ini")).toBeVisible();
+  await expect(page.getByText("Materi diadaptasi")).toHaveCount(0);
   await audit(page);
   await page.getByRole("link", { name: "Materi adaptif", exact: true }).click();
   await page.getByRole("link", { name: /Membandingkan Dua Pecahan/ }).click();
@@ -47,7 +48,7 @@ test("Guru, tinjauan draf, terbit, lalu siswa membaca", async ({ page }) => {
   await page.getByRole("button", { name: "Keluar" }).click();
   await loginAs(page, "siswa.tunarungu");
   await expect(
-    page.getByRole("heading", { name: "Pilih jenjang belajarmu terlebih dahulu" }),
+    page.getByRole("heading", { name: "Pilih jenjang belajarmu" }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Jenjang SD/ }).click();
   await page.getByRole("button", { name: /Kelas 4/ }).click();

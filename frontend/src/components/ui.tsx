@@ -21,12 +21,6 @@ export function subjectTone(subject = ""): "math" | "science" | "lang" | "social
   if (s.includes("bahasa")) return "lang";
   return "social";
 }
-export const toneToTileColor = {
-  math: "peach",
-  science: "green",
-  lang: "gold",
-  social: "lilac",
-} as const;
 export function Brand() {
   return (
     <span className="brand">

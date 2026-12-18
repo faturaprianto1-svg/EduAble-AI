@@ -842,17 +842,11 @@ export function AnimationLibrary() {
     <section className="edu-library" aria-labelledby="sesi-animasi-title">
       <div className="edu-section-head">
         <div className="edu-section-copy">
-          <p className="edu-studio-kicker">
-            <Clapperboard size={15} aria-hidden="true" /> Studio Video &amp;
-            Animasi Belajar
-          </p>
           <h2 id="sesi-animasi-title" tabIndex={-1}>
             Belajar lewat animasi
           </h2>
           <p className="edu-section-sub">
-            Jelajahi langkah konsep secara interaktif atau klik{" "}
-            <strong>Generate Video</strong> untuk membuat berkas video HD lengkap
-            dengan sulih suara dan takarir.
+            Coba satu pelajaran dengan narasi dan transkrip tanpa perlu masuk.
           </p>
         </div>
         <label className="edu-grade-picker">
@@ -913,9 +907,6 @@ export function ModuleAnimation({
     <section className="edu-module-animation" aria-label={`Animasi ${title}`}>
       <div className="edu-module-banner">
         <h2>Animasi {title.toLocaleLowerCase("id")}</h2>
-        <span className="edu-module-chip">
-          <Clapperboard size={14} aria-hidden="true" /> Video Generator HD
-        </span>
       </div>
       {topic ? (
         <Player

@@ -8,7 +8,7 @@ async function daftarSiswa(page: Page) {
   await page.getByLabel("Siswa", { exact: true }).check();
   await page.getByLabel("Username").fill("animasi" + Date.now());
   await page
-    .getByRole("textbox", { name: /Kata sandi/ })
+    .getByLabel("Kata sandi", { exact: true })
     .fill("BelajarDemo!26");
   await page
     .getByRole("button", { name: "Buat akun & masuk", exact: true })

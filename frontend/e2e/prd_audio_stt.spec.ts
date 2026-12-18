@@ -5,7 +5,7 @@ async function loginAs(p: Page, username: string) {
   await p.goto("/");
   await p.getByRole("button", { name: "Masuk ke akun" }).click();
   await p.getByLabel("Username").fill(username);
-  await p.getByRole("textbox", { name: /Kata sandi/ }).fill("BelajarDemo!26");
+  await p.getByLabel("Kata sandi", { exact: true }).fill("BelajarDemo!26");
   await p.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(p.locator(".app-head")).toBeVisible({ timeout: 30000 });
 }
@@ -15,7 +15,7 @@ async function registerAnonStudent(p: Page, username: string) {
   await p.getByRole("button", { name: "Buat akun anonim" }).click();
   await p.getByLabel("Siswa", { exact: true }).check();
   await p.getByLabel("Username").fill(username);
-  await p.getByRole("textbox", { name: /Kata sandi/ }).fill("SandiAnon!26");
+  await p.getByLabel("Kata sandi", { exact: true }).fill("SandiAnon!26");
   await p.getByRole("button", { name: "Buat akun & masuk" }).click();
   await expect(p.locator(".app-head")).toBeVisible({ timeout: 30000 });
 }
@@ -34,21 +34,46 @@ async function axeCheck(p: Page) {
 test("Katalog SD 1-6 dan SMP 7-9 terpisah, deep link #belajar/1 dan #belajar/6 pulih, empty track & 404 jujur", async ({
   page,
 }) => {
+  const response = page.waitForResponse("**/api/v1/materials");
   await loginAs(page, "siswa.tunarungu");
   await expect(
-    page.getByRole("heading", { name: "Pilih jenjang belajarmu terlebih dahulu" }),
+    page.getByRole("heading", { name: "Pilih jenjang belajarmu" }),
   ).toBeVisible();
+
+  const main = page.getByRole("main");
+  const catalog = await response;
+  const rows: { grade: number; activity_type: string }[] = await catalog.json();
+  function expectedCounts(grades: number[]) {
+    return grades.map((grade) => {
+      const modules = rows.filter(
+        (row) => row.grade === grade && row.activity_type === "module",
+      );
+      return `${modules.length} modul`;
+    });
+  }
+  await expect(main).not.toContainText(/\d[\d.,]*\s*modul/i);
+  await expect(main.getByRole("progressbar")).toHaveCount(0);
+  await axeCheck(page);
 
   // Pick SMP -> Kelas 7 -> Matematika and verify SMP lessons appear cleanly without SD
   await page.getByRole("button", { name: /Jenjang SMP/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Pilih kelas 7 sampai 9" }),
+    page.getByRole("heading", { name: "Pilih kelas SMP" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /Kelas 7.*216 modul/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Pilih kelas SMP" }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /Kelas 7.*216 modul/ }),
+  ).toBeVisible();
+  expect((await main.innerText()).match(/\d[\d.,]*\s+modul/g)).toEqual(
+    expectedCounts([7, 8, 9]),
+  );
   await axeCheck(page);
   await page.getByRole("button", { name: /Kelas 7/ }).click();
+  await expect(main.getByText(/dari 216 modul selesai/)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Mata Pelajaran Inti & Wajib" }),
+    page.getByRole("heading", { name: "Mata pelajaran wajib" }),
   ).toBeVisible();
   await axeCheck(page);
   await page.getByRole("button", { name: /Matematika/ }).click();
@@ -56,21 +81,34 @@ test("Katalog SD 1-6 dan SMP 7-9 terpisah, deep link #belajar/1 dan #belajar/6 p
     page.getByText("Persamaan Linear Satu Variabel (PLSV)"),
   ).toBeVisible();
   await expect(page.getByText("Mengenal Pecahan Sederhana")).toHaveCount(0);
+  const order = page
+    .getByRole("list", { name: "Urutan belajar" })
+    .getByRole("link");
+  await expect(order.first()).toContainText("12 soal");
+  await expect(order.nth(6)).toContainText("UTS");
+  await expect(order.last()).toContainText("UAS");
 
   // Deep link to #belajar/1 recovers SD Kelas 4 Matematika context cleanly
   await page.goto("/#belajar/1");
   await expect(
     page.getByRole("heading", { name: "Mengenal Pecahan Sederhana" }),
   ).toBeVisible();
-  await expect(page.getByText(/SD \/ Kelas 4 \/ Matematika/).first()).toBeVisible();
+  await expect(
+    page.getByText(/SD \/ Kelas 4 \/ Matematika/).first(),
+  ).toBeVisible();
+  await expect(main).not.toContainText(/\d+\s+modul/i);
 
   // Deep link to #belajar/6 recovers SMP Kelas 7 Matematika context cleanly & badge says SMP Kelas 7
   await page.goto("/#belajar/6");
   await expect(
-    page.getByRole("heading", { name: "Persamaan Linear Satu Variabel (PLSV)" }),
+    page.getByRole("heading", {
+      name: "Persamaan Linear Satu Variabel (PLSV)",
+    }),
   ).toBeVisible();
   await expect(page.getByText(/SMP Kelas 7 · Modul 1/)).toBeVisible();
-  await expect(page.getByText(/SMP \/ Kelas 7 \/ Matematika/).first()).toBeVisible();
+  await expect(
+    page.getByText(/SMP \/ Kelas 7 \/ Matematika/).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Kembali ke daftar" }).click();
   await expect(
     page.getByRole("heading", { name: "SMP / Kelas 7 / Matematika" }),
@@ -79,12 +117,28 @@ test("Katalog SD 1-6 dan SMP 7-9 terpisah, deep link #belajar/1 dan #belajar/6 p
   // Go back to SD Kelas 1 -> Pendidikan Agama Kristen shows empty awaiting notice
   await page.getByRole("button", { name: "Ganti jenjang" }).click();
   await page.getByRole("button", { name: /Jenjang SD/ }).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(
+    page.getByRole("heading", { name: "Pilih kelas SD" }),
+  ).toBeVisible();
+  expect((await main.innerText()).match(/\d[\d.,]*\s+modul/g)).toEqual(
+    expectedCounts([1, 2, 3, 4, 5, 6]),
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await page.getByRole("button", { name: /Kelas 1/ }).click();
-  await page.getByRole("button", { name: /Agama Kristen & Budi Pekerti/ }).click();
+  await page
+    .getByRole("button", { name: /Agama Kristen & Budi Pekerti/ })
+    .click();
   await expect(
     page.getByText("Belum ada materi untuk pilihan ini"),
   ).toBeVisible();
-  await expect(page.getByText(/awaiting_school_source/)).toBeVisible();
+  await expect(
+    page.getByText(/setelah guru mengunggah dan memeriksanya/),
+  ).toBeVisible();
 
   // Check unknown material ID shows 404 / not found cleanly
   await page.goto("/#belajar/999999");
@@ -111,7 +165,9 @@ test("Isolasi progres 2 akun siswa dan tampilan guru #edit/11 serta Matriks Caku
   await expect(
     page.getByRole("heading", { name: "Perjalanan Setetes Air" }),
   ).toBeVisible();
-  await expect(page.getByText("0/12 modul").first()).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: /Progres pelajaran/ }),
+  ).toHaveAttribute("value", "0");
 
   // Check Guru sees SMP Grade tabs, subject separation (IPA vs IPS), Matrix coverage table, and #edit/11 view
   await page.getByRole("button", { name: "Keluar" }).click();

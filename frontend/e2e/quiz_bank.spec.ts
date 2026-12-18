@@ -7,7 +7,7 @@ test("Guru melengkapi bank lama, lalu siswa melihat dan dinilai atas sepuluh soa
   await page.getByRole("button", { name: "Masuk ke akun" }).click();
   await page.getByLabel("Username").fill("guru");
   await page
-    .getByRole("textbox", { name: /Kata sandi/ })
+    .getByLabel("Kata sandi", { exact: true })
     .fill("BelajarDemo!26");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.locator(".app-head")).toBeVisible();

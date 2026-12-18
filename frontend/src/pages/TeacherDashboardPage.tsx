@@ -1,12 +1,10 @@
 import { useState } from "react";
 import {
   UsersRound,
-  BookOpenCheck,
   ChartNoAxesCombined,
   Plus,
   ClipboardList,
   Layers3,
-  Sparkles,
 } from "lucide-react";
 import { type Data, type User, api } from "../services/api";
 import {
@@ -61,35 +59,24 @@ export function TeacherDashboard({ user }: { user: User }) {
   return (
     <>
       <Title
-        kicker="Ruang guru"
         title={"Selamat datang, " + user.full_name}
-        description="Lihat perkembangan belajar dan materi yang perlu ditinjau."
+        description="Pantau perkembangan siswa dan tinjau materi sebelum terbit."
       />
+      <div className="actions teacher-actions">
+        <a className="primary" href="#buat">
+          <Plus /> Buat materi adaptif
+        </a>
+        <a className="secondary" href="#ppi">
+          <ClipboardList /> Susun rencana (PPI)
+        </a>
+      </div>
       <Result data={d} error={error} />
       {d && (
         <>
-          <div className="dash-banner">
-            <div>
-              <p className="hero-tag">
-                <Sparkles size={14} aria-hidden="true" /> Materi adaptif
-              </p>
-              <h2>Siapkan pelajaran berikutnya.</h2>
-              <div className="actions">
-                <a className="primary" href="#buat">
-                  <Plus /> Buat materi adaptif
-                </a>
-                <a className="secondary" href="#ppi">
-                  <ClipboardList /> Susun rencana (PPI)
-                </a>
-              </div>
-            </div>
-            <img src="/kelas.webp" alt="" width="1368" height="912" />
-          </div>
           <h2>Ringkasan minggu ini</h2>
           <div className="metrics">
             {[
               [UsersRound, "Siswa aktif", d.active, "peach"],
-              [BookOpenCheck, "Materi diadaptasi", d.adapted, "lilac"],
               [
                 ChartNoAxesCombined,
                 "Rata-rata progres",

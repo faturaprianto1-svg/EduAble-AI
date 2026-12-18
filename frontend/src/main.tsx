@@ -18,6 +18,7 @@ import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
 import "@fontsource/bricolage-grotesque/700.css";
 import "./style.css";
+import "./catalog.css";
 import {
   api,
   credentials,
@@ -169,11 +170,14 @@ function App() {
                 Ruang {roles[user.role].toLowerCase()}
               </span>
               <div className="head-right">
-                <span className="avatar">{user.full_name.slice(0, 1)}</span>
+                <span className="avatar" aria-hidden="true">{user.full_name.slice(0, 1)}</span>
                 <strong>{user.full_name}</strong>
                 <button
                   className="icon-btn mobile"
-                  onClick={() => show(!menu)}
+                  onClick={() => {
+                    if (!menu) window.scrollTo(0, 0);
+                    show(!menu);
+                  }}
                   aria-expanded={menu}
                   aria-controls="nav"
                   aria-label="Menu navigasi"
@@ -192,6 +196,12 @@ function App() {
                         key={k}
                         href={"#" + k}
                         aria-current={page === k ? "page" : undefined}
+                        onClick={() => {
+                          if (menu && route === k) {
+                            show(false);
+                            main.current?.focus();
+                          }
+                        }}
                       >
                         <I />
                         {l}

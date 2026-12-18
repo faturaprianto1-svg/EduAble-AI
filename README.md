@@ -4,14 +4,14 @@ Ruang belajar inklusif berbahasa Indonesia khusus jenjang SD dan SMP untuk siswa
 
 ## Sesi belajar animasi
 
-Di halaman **Belajar**, pilih kelas, mata pelajaran, lalu buka modul. Seluruh 1.416 modul bawaan untuk kelas 1 SD hingga 9 SMP memiliki sesi animasi. Tiap adegan menjelaskan satu konsep. Siswa bisa memutar narasi, membaca transkrip, mengatur kecepatan, atau memilih **Kurangi gerak**. Tombol **Coba animasi belajar** di beranda menyediakan sembilan materi pilihan yang dapat dicoba sebelum masuk.
+Di halaman **Materi belajar**, pilih jenjang, kelas, dan mata pelajaran, lalu buka modul. Setiap kelas menampilkan jumlah modulnya sendiri, tanpa menghitung UTS dan UAS. Semua modul bawaan dari kelas 1 SD hingga 9 SMP memiliki sesi animasi. Tiap adegan menjelaskan satu konsep. Siswa bisa memutar narasi, membaca transkrip, mengatur kecepatan, atau memilih **Kurangi gerak**. Tombol **Coba animasi belajar** di beranda menyediakan sembilan materi pilihan yang dapat dicoba sebelum masuk.
 
 Narasi memakai pilihan suara Indonesia yang sama dengan **Bacakan soal**. Jika suara perangkat tidak tersedia, aplikasi memakai rekaman contoh atau menghasilkan suara Indonesia di perangkat. Setiap modul bawaan berisi 12 soal latihan. Guru dapat menerbitkan modul kelas dengan 10–15 soal. Skor dihitung dari seluruh jawaban dalam latihan. UTS dan UAS mengikuti paket ujiannya masing-masing.
 
 ## Coba alur lengkap
 
-1. Di beranda, pilih **Guru & GPK → Masuk sebagai guru**. Buka draf **Membandingkan Dua Pecahan**, sunting teks sederhana, lalu pilih **Setujui & publikasikan**.
-2. Keluar dan masuk sebagai **Siswa dengan teks otomatis**. Buka materi melalui **Berikutnya**. Aktifkan **Teks sederhana**, putar rekaman, atau kerjakan latihan. Untuk bertanya, coba “Apa itu pecahan?”.
+1. Di beranda demo, pilih **Masuk ke akun** dan gunakan username `guru` dengan kata sandi demo di bawah. Buka draf **Membandingkan Dua Pecahan**, sunting teks sederhana, lalu pilih **Setujui & publikasikan**.
+2. Keluar dan masuk dengan username `siswa.tunarungu`. Pilih **SD → Kelas 4 SD → Matematika** lalu buka **Mengenal Pecahan Sederhana**. Aktifkan **Teks sederhana**, putar rekaman, atau kerjakan latihan. Untuk bertanya, coba “Apa itu pecahan?”.
 3. Di **Laporan**, guru dapat mengubah tingkat latihan menjadi **Penguatan dasar**, menyetujui saran, dan membagikan ringkasan ke wali. Wali mengelola persetujuan untuk tiap anak di **Pendampingan anak**.
 4. Coba **Rencana individual** untuk membuat, menyunting, dan menyetujui PPI. **Cetak / PDF** memakai dialog cetak peramban. **Literasi AI** mempunyai empat modul dengan tes awal dan tes akhir.
 

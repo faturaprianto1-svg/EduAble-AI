@@ -24,7 +24,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
-        globPatterns: ["**/*.{html,js,css,png,woff2,webp,wav,mp3}", "narasi-lokal/espeak-ng.data"],
+        globPatterns: ["**/*.{html,js,css,png,svg,woff2,webp,wav,mp3}", "narasi-lokal/espeak-ng.data"],
         globIgnores: ["engine/**", "**/node_modules/**"],
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 3000000,

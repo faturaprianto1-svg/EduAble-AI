@@ -1,82 +1,18 @@
 import { AnimationLibrary } from "../components/animated/AnimatedLesson";
 import { pauseAllEduableAudio } from "../services/audioController";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Accessibility,
-  Clapperboard,
   ArrowRight,
-  AudioLines,
-  BookOpen,
-  Captions,
   CircleHelp,
-  GraduationCap,
-  Layers3,
-  LogIn,
-  Sparkles,
-  UserPlus,
-  Settings2,
+  CirclePlay,
+  Download,
   Eye,
   EyeOff,
-  Download,
+  Settings2,
 } from "lucide-react";
 import { api, downloadable, hosted, type User } from "../services/api";
 import { Brand, Dialog, Notice, useAction } from "../components/ui";
-
-const roleCards: Array<{
-  role: "student" | "teacher";
-  name: string;
-  tag: string;
-  desc: string;
-  cta: string;
-  icon: typeof GraduationCap;
-  color: string;
-}> = [
-  {
-    role: "student",
-    name: "Siswa",
-    tag: "Pelajar SD & SMP",
-    desc: "Baca dengan teks sederhana, dengarkan pembaca suara, lihat caption otomatis, dan kerjakan latihan adaptif.",
-    cta: "Mulai belajar",
-    icon: GraduationCap,
-    color: "peach",
-  },
-  {
-    role: "teacher",
-    name: "Guru",
-    tag: "Pengajar & GPK",
-    desc: "Siapkan materi sumber, sunting hasil adaptasi AI sebelum terbit, susun PPI, dan pantau progres kelas.",
-    cta: "Buka ruang guru",
-    icon: BookOpen,
-    color: "lilac",
-  },
-];
-
-const playHighlights = [
-  {
-    title: "Video Generate & Suara",
-    desc: "Ubah materi menjadi video HD lengkap dengan sulih suara Bahasa Indonesia, takarir, dan unduhan.",
-    icon: AudioLines,
-    color: "lilac",
-  },
-  {
-    title: "Teks Otomatis & Ringkas",
-    desc: "Rekaman kelas dilengkapi keterangan sinkron serta opsi teks sederhana ramah dibaca.",
-    icon: Captions,
-    color: "green",
-  },
-  {
-    title: "Asisten Belajar Terarah",
-    desc: "Tanya konsep pelajaran yang sedang dibuka dengan jawaban singkat yang aman.",
-    icon: Sparkles,
-    color: "gold",
-  },
-  {
-    title: "Tampilan Sesuai Profil",
-    desc: "Atur ukuran huruf, kontras tinggi, dan cara penyajian sekali klik kapan saja.",
-    icon: Accessibility,
-    color: "peach",
-  },
-] as const;
 
 export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
   const [modal, set] = useState(""),
@@ -90,8 +26,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
   );
   const [username, setUsername] = useState(""),
     [password, setPassword] = useState("");
-  const area = useRef<HTMLHeadingElement>(null),
-    a = useAction();
+  const a = useAction();
 
   useEffect(() => {
     document.title = "EduAble AI · Ruang belajar inklusif";
@@ -105,6 +40,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
     mode: "login" | "register",
     role: "student" | "teacher" = "student",
   ) {
+    see(false);
     setAuthMode(mode);
     setRegisterRole(role);
     set("login");
@@ -121,11 +57,7 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
     });
   }
 
-  async function register(
-    role: "student" | "teacher",
-    u: string,
-    p: string,
-  ) {
+  async function register(role: "student" | "teacher", u: string, p: string) {
     await a.run(async () => {
       const result = await api("/auth/register", "POST", {
         role,
@@ -144,71 +76,51 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
           <Brand />
         </a>
         <nav aria-label="Utama">
-          <a className="nav-active" href="#beranda">
-            Beranda
-          </a>
-          <button onClick={() => set("panduan")}>Panduan</button>
+          <button className="guide-link" onClick={() => set("panduan")}>
+            Panduan
+          </button>
+          <button
+            className="tool-link"
+            onClick={() => set("akses")}
+            aria-label="Aksesibilitas"
+          >
+            <Accessibility aria-hidden="true" />
+            <span>Aksesibilitas</span>
+          </button>
+          <button
+            className="secondary"
+            onClick={() => openAuth("login")}
+            aria-label="Masuk ke akun"
+          >
+            Masuk<span className="login-extra"> ke akun</span>
+          </button>
         </nav>
-        <button className="tool-link" onClick={() => set("akses")}>
-          <Accessibility size={18} />
-          <span>Aksesibilitas</span>
-        </button>
       </header>
       <main id="main" tabIndex={-1} className="public-main">
         <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-deco" aria-hidden="true">
-            <span className="hero-blob hero-blob-one" />
-            <span className="hero-blob hero-blob-two" />
-            <span className="hero-blob hero-blob-three" />
-          </div>
           <div className="hero-copy">
-            <div className="hero-tag">
-              <span className="little-star" aria-hidden="true">
-                ✦
-              </span>{" "}
-              Pembelajaran inklusif SD &amp; SMP
-            </div>
             <h1 id="hero-title">
-              Belajar dengan
-              <br />
-              <em>caramu sendiri.</em>
+              Belajar dengan <em>caramu sendiri.</em>
             </h1>
             <p>
-              Ruang belajar inklusif khusus siswa SD dan SMP untuk membaca,
-              mendengar, menonton video konsep, dan memahami materi dengan
-              nyaman. Buat akun anonim sebentar untuk langsung mulai.
+              Baca teks sederhana, dengarkan narasi, atau tonton animasi dengan
+              takarir. Pilih materi sesuai kelasmu di SD atau SMP.
             </p>
             <div className="actions">
-              <button
-                className="primary"
-                onClick={() => openAuth("register", "student")}
-              >
-                <UserPlus size={19} /> Buat akun anonim
+              <button className="primary" onClick={() => openAuth("register")}>
+                Buat akun anonim <ArrowRight aria-hidden="true" />
               </button>
-              <button className="secondary" onClick={() => openAuth("login")}>
-                <LogIn size={19} /> Masuk ke akun
-              </button>
-            </div>
-            <div className="hero-tools">
               <button
                 type="button"
                 className="edu-jump"
                 onClick={() => {
                   const section = document.getElementById("sesi-animasi-title");
                   section?.focus({ preventScroll: true });
-                  section?.scrollIntoView({ block: "start", behavior: "smooth" });
+                  section?.scrollIntoView({ block: "start" });
                 }}
               >
-                <Clapperboard size={16} aria-hidden="true" /> Coba animasi
-                belajar
+                <CirclePlay aria-hidden="true" /> Coba animasi belajar
               </button>
-              <span className="tool-pill green">
-                <AudioLines size={15} aria-hidden="true" /> Sulih suara &amp;
-                takarir
-              </span>
-              <span className="tool-pill gold">
-                <Sparkles size={15} aria-hidden="true" /> Kuis &amp; video HD
-              </span>
             </div>
           </div>
           <div className="hero-art">
@@ -218,69 +130,36 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
               height="912"
               alt="Dua siswa belajar bersama dengan buku Braille dan lingkaran pecahan berwarna."
             />
-            <div className="hero-float-card" aria-hidden="true">
-              <span className="hero-float-dot" />
-              <div>
-                <strong>Studio Video &amp; Suara Aktif</strong>
-                <small>Kelas 1–6 SD &amp; Kelas 7–9 SMP</small>
-              </div>
-            </div>
           </div>
         </section>
         <AnimationLibrary />
-        <section aria-labelledby="role-title" className="demo-area">
-          <div className="section-title">
-            <div>
-              <p className="eyebrow">
-                <Layers3 size={15} /> Akses ruang belajar
-              </p>
-              <h2 ref={area} id="role-title" tabIndex={-1}>
-                Pilih peran untuk mulai belajar
-              </h2>
-              <p className="sub">
-                Cukup gunakan username dan kata sandi pilihanmu (tanpa email),
-                lalu jelajahi materi sesuai kebutuhan.
-              </p>
-            </div>
+        <section className="registration" aria-labelledby="role-title">
+          <h2 id="role-title">Belajar bersama EduAble AI</h2>
+          <div>
+            <h3>Untuk siswa</h3>
+            <p>
+              Atur ukuran teks dan kontras, kerjakan latihan, lalu lihat progres
+              di kelasmu.
+            </p>
+            <button
+              className="text-btn"
+              onClick={() => openAuth("register", "student")}
+            >
+              Daftar sebagai siswa <ArrowRight aria-hidden="true" />
+            </button>
           </div>
-          <div className="role-grid">
-            {roleCards.map(({ role, name, tag, desc, cta, icon: I, color }) => (
-              <button
-                key={role}
-                className={"role-card tone-card-" + color}
-                onClick={() => openAuth("register", role)}
-              >
-                <div className="role-card-top">
-                  <span className={"tile-icon " + color} aria-hidden="true">
-                    <I />
-                  </span>
-                  <span className={"role-badge " + color}>{tag}</span>
-                </div>
-                <strong>{name}</strong>
-                <span className="role-desc">{desc}</span>
-                <span className="role-cta">
-                  {cta} <ArrowRight size={16} aria-hidden="true" />
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div
-            className="highlights-strip"
-            aria-label="Fitur pembelajaran inklusif EduAble AI"
-          >
-            {playHighlights.map(({ title, desc, icon: Icon, color }) => (
-              <article
-                className={"highlight-card highlight-" + color}
-                key={title}
-              >
-                <span className={"tile-icon " + color} aria-hidden="true">
-                  <Icon />
-                </span>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </article>
-            ))}
+          <div>
+            <h3>Untuk guru dan GPK</h3>
+            <p>
+              Sesuaikan materi dengan bantuan AI, susun PPI, dan pantau
+              perkembangan siswa.
+            </p>
+            <button
+              className="text-btn"
+              onClick={() => openAuth("register", "teacher")}
+            >
+              Daftar sebagai guru <ArrowRight aria-hidden="true" />
+            </button>
           </div>
         </section>
       </main>
@@ -324,8 +203,8 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
               {authMode === "register" ? (
                 <>
                   <p className="sub">
-                    Tanpa email atau nama asli, cukup buat username dan kata
-                    sandi. Progresmu otomatis tersimpan di database.
+                    Pilih username dan kata sandi. Kamu tidak perlu memasukkan
+                    email atau nama asli.
                   </p>
                   <fieldset>
                     <legend>Pilih peran</legend>
@@ -371,45 +250,44 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
                   required
                 />
               </label>
-              <label>
-                Kata sandi
-                <span className="password">
-                  <input
-                    type={show ? "text" : "password"}
-                    autoComplete={
-                      authMode === "register"
-                        ? "new-password"
-                        : "current-password"
-                    }
-                    placeholder={
-                      authMode === "register"
-                        ? "Minimal 6 karakter"
-                        : "Masukkan kata sandi"
-                    }
-                    minLength={authMode === "register" ? 6 : 1}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={
-                      show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
-                    }
-                    onClick={() => see(!show)}
-                  >
-                    {show ? <EyeOff /> : <Eye />}
-                  </button>
-                </span>
-              </label>
+              <label htmlFor="password">Kata sandi</label>
+              <div className="password">
+                <input
+                  id="password"
+                  type={show ? "text" : "password"}
+                  autoComplete={
+                    authMode === "register"
+                      ? "new-password"
+                      : "current-password"
+                  }
+                  placeholder={
+                    authMode === "register"
+                      ? "Minimal 6 karakter"
+                      : "Masukkan kata sandi"
+                  }
+                  minLength={authMode === "register" ? 6 : 1}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={
+                    show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+                  }
+                  onClick={() => see(!show)}
+                >
+                  {show ? <EyeOff /> : <Eye />}
+                </button>
+              </div>
               <div className="stack">
                 <button className="primary" disabled={a.busy}>
                   {authMode === "register" ? "Buat akun & masuk" : "Masuk"}
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className="text-btn"
                   disabled={a.busy}
                   onClick={() =>
                     setAuthMode(authMode === "register" ? "login" : "register")

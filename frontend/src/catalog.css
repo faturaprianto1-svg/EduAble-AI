@@ -1,0 +1,351 @@
+.catalog-start,
+.catalog,
+.lesson-nav {
+  container-type: inline-size;
+}
+.catalog-start {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding-block: clamp(1rem, 4vw, 4rem);
+}
+.stage-title {
+  font-size: clamp(1.875rem, 4cqi, 2.75rem);
+  margin: 0.5rem 0;
+  text-wrap: balance;
+}
+.catalog-greeting {
+  color: var(--purple);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+.catalog-back {
+  padding-inline: 0.25rem;
+}
+.catalog .actions,
+.lesson-nav .actions {
+  column-gap: 1.25rem;
+  row-gap: 0;
+}
+.level-gate-grid,
+.grade-grid,
+.subject-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+.level-choice,
+.grade-choice,
+.subject-choice,
+.module-card {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  text-align: left;
+  text-decoration: none;
+  background: var(--panel);
+  color: var(--ink);
+  line-height: 1.4;
+  font-size: 1.0625rem;
+}
+.level-choice,
+.grade-choice {
+  border-radius: var(--page-radius);
+  padding: 1.5rem;
+}
+.level-choice {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  padding: clamp(1.5rem, 3cqi, 2.5rem);
+  border: 2px solid transparent;
+}
+.level-SD {
+  background: #ffead6;
+}
+.level-SMP {
+  background: #ece3f7;
+}
+.level-choice img {
+  display: block;
+  align-self: center;
+  width: min(70%, 17rem);
+  height: auto;
+}
+.level-copy {
+  display: grid;
+  padding-right: 3.25rem;
+}
+.level-choice strong,
+.grade-choice strong {
+  font-family: var(--font-heading);
+  line-height: 1.2;
+  display: block;
+}
+.level-choice strong {
+  font-size: 2.25rem;
+  margin-bottom: 0.25rem;
+}
+.level-range,
+.grade-count {
+  font-weight: 450;
+  color: var(--muted);
+}
+.level-choice > svg {
+  position: absolute;
+  bottom: 2rem;
+  right: 1.5rem;
+  background: var(--panel);
+  color: var(--purple);
+  border-radius: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.625rem;
+}
+.level-choice:hover,
+.level-choice:focus-visible,
+.grade-choice:hover,
+.grade-choice:focus-visible {
+  border-color: var(--purple);
+}
+.level-choice:hover > svg {
+  background: var(--purple);
+  color: white;
+}
+.grade-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.grade-choice {
+  border: 1px solid var(--line);
+  padding: clamp(1rem, 2cqi, 1.5rem);
+  gap: clamp(0.75rem, 1.5cqi, 1.25rem);
+}
+.grade-choice strong {
+  font-size: 1.375rem;
+}
+.grade-count {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.grade-book {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 3.5rem;
+  border-radius: 0.3rem 0.5rem 0.5rem 0.3rem;
+  background: var(--math-bg);
+  color: var(--math-ink);
+  border-left: 0.3rem solid var(--math-line);
+  font: 700 1.5rem var(--font-heading);
+}
+.grade-choice:nth-child(3n + 2) .grade-book {
+  background: var(--science-bg);
+  color: var(--science-ink);
+  border-color: var(--science-line);
+}
+.grade-choice:nth-child(3n) .grade-book {
+  background: var(--light);
+  color: var(--purple);
+  border-color: #ceb6e3;
+}
+.grade-choice svg,
+.subject-choice svg,
+.module-card > svg {
+  margin-left: auto;
+  color: var(--purple);
+}
+.subject-group {
+  margin-top: 2rem;
+}
+.subject-group h2 {
+  font-size: 1.375rem;
+}
+.subject-grid {
+  margin-top: 0;
+  gap: 0 2rem;
+}
+.subject-choice {
+  padding: 1rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.subject-choice .sub,
+.subject-started {
+  display: block;
+  font-size: 0.9375rem;
+  margin: 0;
+}
+.subject-started,
+.module-score {
+  color: var(--science-ink);
+  font-weight: 600;
+}
+.module-score {
+  font-size: 0.9375rem;
+  background: var(--science-bg);
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+}
+.subject-progress {
+  margin-block: 1rem 1.5rem;
+}
+.subject-progress label {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--purple);
+}
+.subject-progress progress {
+  accent-color: var(--purple);
+  width: min(12rem, 40%);
+  height: 1rem;
+}
+.subject-progress .sub {
+  font-size: 0.9375rem;
+}
+.module-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.module-list li + li {
+  border-top: 1px solid var(--line);
+}
+.module-card {
+  padding: 1rem 1.25rem;
+}
+.module-list li:first-child a {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.module-list li:last-child a {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.module-number {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 7rem;
+  color: var(--purple);
+  font-size: 1rem;
+}
+.module-title {
+  flex: 1;
+}
+.module-title .sub {
+  display: block;
+  font-size: 0.9375rem;
+  margin: 0.25rem 0 0;
+}
+.exam-row {
+  background: #fff5db;
+}
+.module-card:hover,
+.grade-choice:hover,
+.subject-choice:hover {
+  background: var(--light);
+}
+.lesson-nav summary {
+  font: 700 1.375rem/1.4 var(--font-heading);
+  padding-block: 0.5rem;
+}
+.lesson-nav .subject-progress {
+  margin: 0.5rem 0 1.25rem;
+}
+.grade-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  flex: 1 1 75%;
+  gap: 0.5rem;
+}
+.grade-tabs button {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem;
+}
+.grade-tabs span + span {
+  font-size: 0.875rem;
+  font-weight: 450;
+}
+.high .grade-choice,
+.high .level-choice {
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--ink);
+}
+@container (max-width: 54rem) {
+  .grade-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 38rem) {
+  .catalog-head {
+    gap: 0.5rem;
+  }
+  .level-gate-grid,
+  .grade-grid,
+  .subject-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+  .level-choice {
+    align-items: center;
+    flex-direction: row;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+  .level-copy {
+    padding: 0;
+  }
+  .level-choice strong {
+    font-size: 1.625rem;
+  }
+  .level-choice img {
+    width: 30%;
+  }
+  .level-choice > svg {
+    position: static;
+    margin-left: auto;
+    width: 2rem;
+    height: 2rem;
+    padding: 0.4rem;
+  }
+  .grade-choice {
+    padding: 0.75rem;
+  }
+  .subject-grid {
+    margin: 0;
+    gap: 0;
+  }
+  .module-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 1rem;
+    gap: 0.5rem;
+  }
+  .module-title {
+    grid-column: 1;
+  }
+  .module-card > svg {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+  .module-score {
+    justify-self: start;
+  }
+}
+@container (max-width: 19rem) {
+  .level-choice img,
+  .grade-book {
+    display: none;
+  }
+}

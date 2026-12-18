@@ -28,7 +28,7 @@ test("Animasi dan pembaca materi berbagi penyedia audio dan fokus pemutaran", as
   await page.getByRole("button", { name: "Masuk ke akun" }).click();
   await page.getByLabel("Username").fill("siswa.tunarungu");
   await page
-    .getByRole("textbox", { name: /Kata sandi/ })
+    .getByLabel("Kata sandi", { exact: true })
     .fill("BelajarDemo!26");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.locator(".app-head")).toBeVisible();
@@ -113,7 +113,7 @@ test("Bacakan soal dan animasi memakai suara perangkat yang sama", async ({
   await page.getByRole("button", { name: "Masuk ke akun" }).click();
   await page.getByLabel("Username").fill("siswa.tunarungu");
   await page
-    .getByRole("textbox", { name: /Kata sandi/ })
+    .getByLabel("Kata sandi", { exact: true })
     .fill("BelajarDemo!26");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.locator(".app-head")).toBeVisible();
@@ -159,7 +159,7 @@ test("Generate Video menghasilkan berkas <video> HD dengan takarir WebVTT, tauta
   await page.getByRole("button", { name: "Masuk ke akun" }).click();
   await page.getByLabel("Username").fill("siswa.tunarungu");
   await page
-    .getByRole("textbox", { name: /Kata sandi/ })
+    .getByLabel("Kata sandi", { exact: true })
     .fill("BelajarDemo!26");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.locator(".app-head")).toBeVisible();
@@ -326,7 +326,7 @@ test("Mode Video memakai suara yang sama persis dengan pembaca soal saat TTS bro
   await page.getByRole("button", { name: "Masuk ke akun" }).click();
   await page.getByLabel("Username").fill("siswa.tunarungu");
   await page
-    .getByRole("textbox", { name: /Kata sandi/ })
+    .getByLabel("Kata sandi", { exact: true })
     .fill("BelajarDemo!26");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.locator(".app-head")).toBeVisible();
@@ -335,7 +335,7 @@ test("Mode Video memakai suara yang sama persis dengan pembaca soal saat TTS bro
   await page.getByRole("button", { name: /Jenjang SD/ }).click();
   await page.getByRole("button", { name: /Kelas 1/ }).click();
   await page
-    .getByRole("button", { name: /Mapel Wajib.*Pendidikan Pancasila/ })
+    .getByRole("button", { name: /Pendidikan Pancasila/ })
     .click();
   await page.locator("a.module-card").first().click();
 

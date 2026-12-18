@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
-  ClipboardCheck,
   FileCheck2,
   Layers3,
   Plus,
@@ -21,22 +20,12 @@ import {
   Title,
   Result,
   labels,
-  subjectTone,
-  toneToTileColor,
   useAction,
   useLoad,
   AI,
   useMedia,
 } from "../components/ui";
-
-function isSmpMaterial(m: Data) {
-  return (
-    String(m.level || "").toUpperCase() === "SMP" ||
-    String(m.subject || "")
-      .toUpperCase()
-      .startsWith("SMP ")
-  );
-}
+import { grades, gradeItems, isModule } from "../services/catalog";
 
 const SUBJECT_OPTIONS = [
   ["pendidikan_pancasila", "Pendidikan Pancasila"],
@@ -114,20 +103,7 @@ export function Materials() {
     setSubjectFilter("ALL");
   }
 
-  function gradeStats(isSmp: boolean, g: number) {
-    const matching = (data || []).filter((m) =>
-      isSmp
-        ? isSmpMaterial(m) && Number(m.grade) === g
-        : !isSmpMaterial(m) && Number(m.grade) === g,
-    );
-    const modCount = matching.filter(
-      (m) => (m.activity_type || "module") === "module",
-    ).length;
-    const examCount = matching.length - modCount;
-    return { total: matching.length, modCount, examCount };
-  }
-
-  function renderCards(items: Data[]) {
+  function renderCards(items: Data[], Heading: "h3" | "h4" = "h4") {
     if (!items.length) {
       return <p className="sub">Belum ada materi untuk pilihan ini.</p>;
     }
@@ -135,43 +111,28 @@ export function Materials() {
       <div className="library-grid">
         {items.map((m) => {
           const isExam = m.activity_type === "uts" || m.activity_type === "uas";
-          const iconBadge = isExam
-            ? String(m.activity_type).toUpperCase()
-            : m.module_number
-              ? `M${m.module_number}`
-              : null;
           return (
             <a
               href={"#edit/" + m.id}
               key={m.id}
               className={"panel lib-card" + (isExam ? " exam-card" : "")}
             >
-              <span className="icon-count-wrap">
-                <span
-                  className={
-                    "tile-icon " + toneToTileColor[subjectTone(m.subject)]
-                  }
-                >
-                  {isExam ? <ClipboardCheck /> : <BookOpen />}
-                </span>
-                {iconBadge && (
-                  <span className="icon-count-badge" aria-hidden="true">
-                    {iconBadge}
-                  </span>
-                )}
-              </span>
               <p className="eyebrow">
                 {m.subject} / {m.topic}
               </p>
-              <h3>{m.title}</h3>
+              <Heading>{m.title}</Heading>
               <div className="actions" style={{ marginTop: "0.35rem" }}>
-                <span className={"chip " + (m.status === "approved" ? "ok" : "")}>
+                <span
+                  className={"chip " + (m.status === "approved" ? "ok" : "")}
+                >
                   {m.status === "approved"
                     ? "Disetujui guru"
                     : "Menunggu tinjauan"}
                 </span>
                 {isExam ? (
-                  <span className="chip">{String(m.activity_type).toUpperCase()}</span>
+                  <span className="chip">
+                    {String(m.activity_type).toUpperCase()}
+                  </span>
                 ) : m.module_number ? (
                   <span className="chip">Modul {m.module_number}</span>
                 ) : null}
@@ -188,7 +149,7 @@ export function Materials() {
     <>
       <Title
         title="Materi adaptif & kurikulum"
-        description="Kelola materi SD (Kelas 1–6) & SMP (Kelas 7–9) terpisah per jenjang, kelas, dan mata pelajaran."
+        description="Pilih kelas untuk meninjau modul dan ujian."
         action={
           <a className="primary" href="#buat">
             <Plus /> Buat materi adaptif
@@ -203,63 +164,63 @@ export function Materials() {
             <AlertTriangle /> Perlu pemetaan kelas ({unmapped.length} materi)
           </h2>
           <p className="sub">
-            Materi warisan di bawah ini mempertahankan ID serta riwayat siswa,
-            namun kelas atau mata pelajaran terstrukturnya belum ditetapkan.
+            Pilih kelas dan mata pelajaran untuk materi ini. Riwayat belajar
+            siswa tetap tersimpan.
           </p>
-          {renderCards(unmapped)}
+          {renderCards(unmapped, "h3")}
         </section>
       )}
 
       {data && (
         <>
-          <section className="panel level-tabs-stack" aria-label="Filter jenjang dan kelas">
-            <div className="level-tab-row">
-              <span className="level-tab-label" id="tab-label-sd">Jenjang SD</span>
-              <div className="actions" role="tablist" aria-labelledby="tab-label-sd" style={{ margin: 0 }}>
-                {[1, 2, 3, 4, 5, 6].map((g) => {
-                  const st = gradeStats(false, g);
-                  return (
-                    <button
-                      key={`SD_${g}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === `SD_${g}`}
-                      className={tab === `SD_${g}` ? "primary" : "secondary"}
-                      onClick={() => switchTab(`SD_${g}`)}
-                    >
-                      <span>SD Kelas {g}</span>
-                      <span className="tab-count-pill">{st.modCount} modul</span>
-                    </button>
-                  );
-                })}
+          <section
+            className="panel level-tabs-stack"
+            aria-label="Filter jenjang dan kelas"
+          >
+            {(["SD", "SMP"] as const).map((level) => (
+              <div className="level-tab-row" key={level}>
+                <span className="level-tab-label" id={`tab-label-${level}`}>
+                  Jenjang {level}
+                </span>
+                <div
+                  className="grade-tabs"
+                  role="tablist"
+                  aria-labelledby={`tab-label-${level}`}
+                >
+                  {grades[level].map((grade) => {
+                    const key = `${level}_${grade}`;
+                    const count = gradeItems(data, level, grade).filter(
+                      isModule,
+                    ).length;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === key}
+                        className={tab === key ? "primary" : "secondary"}
+                        onClick={() => switchTab(key)}
+                      >
+                        <span>
+                          {level} Kelas {grade}
+                        </span>
+                        <span>{count} modul</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-
+            ))}
             <div className="level-tab-row">
-              <span className="level-tab-label" id="tab-label-smp">Jenjang SMP</span>
-              <div className="actions" role="tablist" aria-labelledby="tab-label-smp" style={{ margin: 0 }}>
-                {[7, 8, 9].map((g) => {
-                  const st = gradeStats(true, g);
-                  return (
-                    <button
-                      key={`SMP_${g}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === `SMP_${g}`}
-                      className={tab === `SMP_${g}` ? "primary" : "secondary"}
-                      onClick={() => switchTab(`SMP_${g}`)}
-                    >
-                      <span>SMP Kelas {g}</span>
-                      <span className="tab-count-pill">{st.modCount} modul</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="level-tab-row">
-              <span className="level-tab-label" id="tab-label-matrix">Ringkasan</span>
-              <div className="actions" role="tablist" aria-labelledby="tab-label-matrix" style={{ margin: 0 }}>
+              <span className="level-tab-label" id="tab-label-matrix">
+                Ringkasan
+              </span>
+              <div
+                className="actions"
+                role="tablist"
+                aria-labelledby="tab-label-matrix"
+                style={{ margin: 0 }}
+              >
                 <button
                   type="button"
                   role="tab"
@@ -268,11 +229,6 @@ export function Materials() {
                   onClick={() => switchTab("MATRIX")}
                 >
                   <Table2 size={16} aria-hidden="true" /> Matriks Cakupan
-                  {matrixLoad.data && (
-                    <span className="tab-count-pill">
-                      {matrixLoad.data.length} baris
-                    </span>
-                  )}
                 </button>
               </div>
             </div>
@@ -318,8 +274,20 @@ export function Materials() {
                                 ? `${cov.min_questions}-${cov.max_questions}`
                                 : "-"}
                             </td>
-                            <td>{cov.uts_published ? "Terbit" : cov.has_uts ? "Draf" : "-"}</td>
-                            <td>{cov.uas_published ? "Terbit" : cov.has_uas ? "Draf" : "-"}</td>
+                            <td>
+                              {cov.uts_published
+                                ? "Terbit"
+                                : cov.has_uts
+                                  ? "Draf"
+                                  : "-"}
+                            </td>
+                            <td>
+                              {cov.uas_published
+                                ? "Terbit"
+                                : cov.has_uas
+                                  ? "Draf"
+                                  : "-"}
+                            </td>
                             <td>
                               {row.missing_source_note ||
                                 row.transition_note ||
@@ -338,19 +306,17 @@ export function Materials() {
               const isSmp = tab.startsWith("SMP_");
               const lvl = isSmp ? "SMP" : "SD";
               const gNum = Number(tab.replace(/^(SD|SMP)_/, ""));
-              const items = data.filter((m) =>
-                isSmp
-                  ? isSmpMaterial(m) && Number(m.grade) === gNum
-                  : !isSmpMaterial(m) && Number(m.grade) === gNum,
-              );
-              const groupMap = new Map<string, { label: string; sample: Data; items: Data[] }>();
+              const items = gradeItems(data, lvl, gNum);
+              const groupMap = new Map<
+                string,
+                { label: string; sample: Data; items: Data[] }
+              >();
               for (const m of items) {
                 const gk = teacherSubjectGroupKey(m);
                 const mKey = `${lvl}|${gNum}|${m.subject_key || ""}|${m.variant_key || "default"}`;
-                const cleanFallback = String(m.subject || "Mata Pelajaran").replace(
-                  /^(SD|SMP)\s*·\s*(Kelas\s*\d+\s*·\s*)?/i,
-                  "",
-                );
+                const cleanFallback = String(
+                  m.subject || "Mata Pelajaran",
+                ).replace(/^(SD|SMP)\s*·\s*(Kelas\s*\d+\s*·\s*)?/i, "");
                 const label = matrixNameMap.get(mKey) || cleanFallback;
                 const existing = groupMap.get(gk);
                 if (existing) {
@@ -364,12 +330,11 @@ export function Materials() {
                   key,
                   label: val.label,
                   sample: val.sample,
-                  items: [...val.items].sort((a, b) => itemSeqWeight(a) - itemSeqWeight(b)),
+                  items: [...val.items].sort(
+                    (a, b) => itemSeqWeight(a) - itemSeqWeight(b),
+                  ),
                 }))
                 .sort((a, b) => teacherSubjectOrderWeight(a.sample, b.sample));
-              const totalClassMods = items.filter(
-                (m) => (m.activity_type || "module") === "module",
-              ).length;
               const visibleGroups =
                 subjectFilter === "ALL"
                   ? groups
@@ -378,20 +343,9 @@ export function Materials() {
               return (
                 <section className="page-stack">
                   <div className="panel" style={{ marginBottom: 0 }}>
-                    <div className="teacher-subject-head" style={{ marginBottom: "0.35rem" }}>
-                      <div>
-                        <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
-                          Ruang Kelas · {lvl} Kelas {gNum}
-                        </p>
-                        <h2 style={{ margin: 0 }}>
-                          Jenjang {lvl} Kelas {gNum} ({groups.length} mapel · {totalClassMods} modul)
-                        </h2>
-                      </div>
-                      <span className="chip">{items.length} total materi &amp; ujian</span>
-                    </div>
-                    <p className="sub" style={{ margin: "0.25rem 0 0.5rem" }}>
-                      Setiap mata pelajaran ditempatkan terpisah agar modul IPA bersama IPA, IPS bersama IPS, dan mudah disortir per mata pelajaran.
-                    </p>
+                    <h2>
+                      Mata pelajaran kelas {gNum} {lvl}
+                    </h2>
                     {groups.length > 0 && (
                       <div
                         className="subject-filter-bar"
@@ -400,27 +354,31 @@ export function Materials() {
                       >
                         <button
                           type="button"
-                          className={subjectFilter === "ALL" ? "primary" : "secondary"}
+                          className={
+                            subjectFilter === "ALL" ? "primary" : "secondary"
+                          }
+                          aria-pressed={subjectFilter === "ALL"}
                           onClick={() => setSubjectFilter("ALL")}
                         >
                           Semua Mapel
-                          <span className="tab-count-pill">{groups.length}</span>
+                          <span className="tab-count-pill">
+                            {groups.length}
+                          </span>
                         </button>
                         {groups.map((grp) => {
-                          const mCount = grp.items.filter(
-                            (m) => (m.activity_type || "module") === "module",
-                          ).length;
                           return (
                             <button
                               key={grp.key}
                               type="button"
                               className={
-                                subjectFilter === grp.key ? "primary" : "secondary"
+                                subjectFilter === grp.key
+                                  ? "primary"
+                                  : "secondary"
                               }
+                              aria-pressed={subjectFilter === grp.key}
                               onClick={() => setSubjectFilter(grp.key)}
                             >
                               {grp.label}
-                              <span className="tab-count-pill">{mCount}m</span>
                             </button>
                           );
                         })}
@@ -434,50 +392,26 @@ export function Materials() {
                     </section>
                   ) : (
                     visibleGroups.map((grp) => {
-                      const tone = subjectTone(grp.label);
-                      const modItems = grp.items.filter(
-                        (m) => (m.activity_type || "module") === "module",
-                      );
+                      const modItems = grp.items.filter(isModule);
                       const examItems = grp.items.filter(
-                        (m) => m.activity_type === "uts" || m.activity_type === "uas",
+                        (m) =>
+                          m.activity_type === "uts" ||
+                          m.activity_type === "uas",
                       );
                       return (
                         <section key={grp.key} className="panel">
-                          <div className="teacher-subject-head">
-                            <div className="teacher-subject-title">
-                              <span className="icon-count-wrap">
-                                <span
-                                  className={"tile-icon " + toneToTileColor[tone]}
-                                  aria-hidden="true"
-                                >
-                                  <BookOpen />
-                                </span>
-                                <span className="icon-count-badge" aria-hidden="true">
-                                  {modItems.length}
-                                </span>
-                              </span>
-                              <div>
-                                <p className="eyebrow" style={{ marginBottom: "0.15rem" }}>
-                                  {lvl} Kelas {gNum}
-                                </p>
-                                <h3>{grp.label}</h3>
-                              </div>
-                            </div>
-                            <div className="actions" style={{ margin: 0 }}>
-                              <span className="chip">{modItems.length} modul</span>
-                              {examItems.length > 0 && (
-                                <span className="chip">{examItems.length} ujian</span>
-                              )}
-                            </div>
-                          </div>
+                          <h3>{grp.label}</h3>
                           {modItems.length > 0 && renderCards(modItems)}
                           {examItems.length > 0 && (
                             <div className="subject-group-section">
                               <div className="subject-group-head">
                                 <strong style={{ fontSize: "0.95rem" }}>
-                                  Ujian Tengah &amp; Akhir Semester ({grp.label})
+                                  Ujian Tengah &amp; Akhir Semester ({grp.label}
+                                  )
                                 </strong>
-                                <span className="chip">{examItems.length} ujian</span>
+                                <span className="chip">
+                                  {examItems.length} ujian
+                                </span>
                               </div>
                               {renderCards(examItems)}
                             </div>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none">
+  <ellipse cx="121" cy="140" rx="98" ry="8" fill="#9b4329" opacity=".14"/>
+  <g stroke="#392338" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Exercise books -->
+    <g transform="rotate(-4 119 105)">
+      <path d="M46 109h129v30H46a15 15 0 1 1 0-30Z" fill="#9260b4"/>
+      <path d="M52 115h120q-5 9 0 18H52a9 9 0 0 1 0-18Z" fill="#fff8e7"/>
+      <path d="M56 122h96m-35 5h47" stroke="#c8a383" stroke-width="1.5"/>
+      <path d="M75 123h17v23l-9-6-8 6Z" fill="#ef6549" stroke-width="2"/>
+      <path d="M67 73h128v36H67a18 18 0 0 1 0-36Z" fill="#619a83"/>
+      <path d="M61 80h130q-6 11 0 22H61Z" fill="#fffbef"/>
+      <path d="M94 87h90m-109 7h84" stroke="#c8a383" stroke-width="1.5"/>
+      <path d="M70 73q-19 18 0 36h-8a18 18 0 0 1 0-36Z" fill="#39785f"/>
+    </g>
+    <!-- Apple -->
+    <path d="M73 36c-14-13-34-2-31 19 2 16 13 29 23 24q5-3 11-1c14 5 26-17 23-34-2-11-14-15-26-8Z" fill="#ed6448"/>
+    <path d="M52 48q0-6 6-7" stroke="#ffcf93" stroke-width="5"/>
+    <path d="M73 37Q72 22 62 16"/>
+    <path d="M72 28Q70 10 95 12 93 31 72 28Z" fill="#7faf56"/>
+    <!-- Pencil -->
+    <g transform="translate(105 95) rotate(-37)">
+      <path d="M0 0 27-11h93a8 8 0 0 1 8 8v6a8 8 0 0 1-8 8H27Z" fill="#ffe6b9"/>
+      <path d="M27-11h80v22H27L31 4 26 0l5-4Z" fill="#ffbd37"/>
+      <path d="M31 4h75v5H29Z" stroke="none" fill="#e18925"/>
+      <path d="M34-5h67" stroke="#ffec96"/>
+      <path d="M0 0 11-4v8Z" fill="#392338"/>
+      <path d="M110-11h10a8 8 0 0 1 8 8v6a8 8 0 0 1-8 8h-10Z" fill="#f58c81"/>
+      <path d="M101-11h12v22h-12Z" fill="#fff7de"/>
+    </g>
+    <path d="m120 28 5-12m9 23 11-7M24 71l-9-5m10 20H12" stroke="#b35c24"/>
+  </g>
+</svg>
