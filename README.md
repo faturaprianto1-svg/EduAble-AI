@@ -25,7 +25,9 @@ Perintah terakhir merender MP4 ke `dist/films/` dan menulis waktu setiap adegan 
 
 ## Publikasi di Netlify
 
-Setiap push ke `main` memulai build untuk [situs EduAble AI](https://eduable-ai-id.netlify.app/). Netlify mengikuti [netlify.toml](netlify.toml) untuk menyiapkan arsip kode sumber, membangun antarmuka, dan merender video sebelum menerbitkan `frontend/dist`.
+Hanya push ke `main` yang memicu [alur publikasi GitHub Actions](https://github.com/faturaprianto1-svg/EduAble-AI/actions/workflows/netlify.yml). Alur ini meminta Netlify membangun [situs EduAble AI](https://eduable-ai-id.netlify.app/) melalui URL yang disimpan dalam secret `NETLIFY_BUILD_HOOK`. Jika URL diganti, perbarui secret itu di pengaturan GitHub Actions. Jangan masukkan URL ke dalam kode.
+
+Netlify mengikuti [netlify.toml](netlify.toml) untuk menyiapkan arsip kode sumber, membangun antarmuka, dan merender video sebelum menerbitkan `frontend/dist`.
 
 Pantau prosesnya di [Deploys](https://app.netlify.com/projects/eduable-ai-id/deploys). Selama video dirender, pengunjung masih bisa menggunakan versi sebelumnya. Setelah statusnya **Published**, buka [ID commit yang sedang tayang](https://eduable-ai-id.netlify.app/commit.txt) dan cocokkan dengan [commit terbaru di `main`](https://github.com/faturaprianto1-svg/EduAble-AI/commits/main/).
 

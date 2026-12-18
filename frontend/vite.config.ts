@@ -26,7 +26,7 @@ export default defineConfig({
         clientsClaim: true,
         globPatterns: ["**/*.{html,js,css,png,svg,woff2,webp,wav,mp3}", "narasi-lokal/espeak-ng.data"],
         globIgnores: ["engine/**", "**/node_modules/**"],
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/commit\.txt(?:\?|$)/],
         maximumFileSizeToCacheInBytes: 3000000,
       },
     }),
