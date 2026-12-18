@@ -23,6 +23,12 @@ npm run build:films
 
 Perintah terakhir merender MP4 ke `dist/films/` dan menulis waktu setiap adegan ke `times.json`. Untuk mencoba dua video saja, ganti baris terakhir dengan `npm run build:films -- air kupu`. Jalankan proses ini setelah build antarmuka karena Vite mengosongkan direktori `dist/`. Sembilan demonstrasi di beranda memakai resolusi 1280 × 720. Modul lainnya memakai animasi buku bergambar 768 × 432 agar hemat data. Render memakai eSpeak NG lokal dan FFmpeg tanpa kunci layanan AI. Git menyimpan gambar, materi, dan kode pembuat video. Berkas MP4 dihasilkan saat deploy.
 
+## Publikasi di Netlify
+
+Setiap push ke `main` memulai build untuk [situs EduAble AI](https://eduable-ai-id.netlify.app/). Netlify mengikuti [netlify.toml](netlify.toml) untuk menyiapkan arsip kode sumber, membangun antarmuka, dan merender video sebelum menerbitkan `frontend/dist`.
+
+Untuk memeriksa rilis, buka [Deploys](https://app.netlify.com/projects/eduable-ai-id/deploys) dan cocokkan ID commit dengan commit terbaru di `main`. Tunggu hingga statusnya **Published**. Selama build berlangsung, pengunjung masih bisa menggunakan versi sebelumnya.
+
 ## Coba alur lengkap
 
 1. Di beranda demo, pilih **Masuk ke akun** dan gunakan username `guru` dengan kata sandi demo di bawah. Buka draf **Membandingkan Dua Pecahan**, sunting teks sederhana, lalu pilih **Setujui & publikasikan**.
