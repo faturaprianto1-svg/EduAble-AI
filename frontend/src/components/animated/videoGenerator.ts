@@ -116,8 +116,9 @@ function pickSupportedMimeType(): {
   extension: "webm" | "mp4";
 } {
   const candidates: Array<{ mimeType: string; extension: "webm" | "mp4" }> = [
-    { mimeType: "video/webm;codecs=vp9,opus", extension: "webm" },
+    // Prefer VP8 on devices that must record in software.
     { mimeType: "video/webm;codecs=vp8,opus", extension: "webm" },
+    { mimeType: "video/webm;codecs=vp9,opus", extension: "webm" },
     { mimeType: "video/webm", extension: "webm" },
     { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", extension: "mp4" },
     { mimeType: "video/mp4", extension: "mp4" },
@@ -293,6 +294,7 @@ export async function generateLessonVideo({
   prevBuf.height = 720;
   const cCurr = currBuf.getContext("2d")!;
   const cPrev = prevBuf.getContext("2d")!;
+  let combinedStream: MediaStream | undefined;
 
   try {
     if (audioCtx.state === "suspended") {
@@ -390,7 +392,7 @@ export async function generateLessonVideo({
 
     const videoStream = canvas.captureStream(30);
     const audioDest = audioCtx.createMediaStreamDestination();
-    const combinedStream = new MediaStream([
+    combinedStream = new MediaStream([
       ...videoStream.getVideoTracks(),
       ...audioDest.stream.getAudioTracks(),
     ]);
@@ -480,8 +482,13 @@ export async function generateLessonVideo({
         resolve(out);
       };
 
+      // The interval keeps the recording going in background tabs. Avoid
+      // drawing a second frame when the animation callback has just run.
+      let paintedAt = -Infinity;
       const renderTick = () => {
-        if (finished) return;
+        const now = performance.now();
+        if (finished || now - paintedAt < 30) return;
+        paintedAt = now;
         const audioElapsed = audioCtx.currentTime - startAtAudioTime;
         const wallElapsed = (performance.now() - wallStart) / 1000;
         const elapsed = Math.max(
@@ -548,6 +555,10 @@ export async function generateLessonVideo({
       };
 
       recorder.start(180);
+      renderTick();
+      const track =
+        videoStream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
+      track.requestFrame?.();
       const loop = () => {
         renderTick();
         if (!finished) rafId = requestAnimationFrame(loop);
@@ -557,8 +568,6 @@ export async function generateLessonVideo({
     });
 
     const videoBlob = await blobPromise;
-    combinedStream.getTracks().forEach((t) => t.stop());
-    videoStream.getTracks().forEach((t) => t.stop());
 
     const videoUrl = URL.createObjectURL(videoBlob);
     const vttUrl = buildWebVttBlobUrl(chapters);
@@ -577,6 +586,7 @@ export async function generateLessonVideo({
     videoCache.set(cacheKey, result);
     return result;
   } finally {
+    combinedStream?.getTracks().forEach((track) => track.stop());
     await audioCtx.close().catch(() => {});
   }
 }

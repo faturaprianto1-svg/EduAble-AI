@@ -60,7 +60,7 @@ function caption(
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillStyle = color;
-  c.font = `700 ${size}px "Bricolage Grotesque", sans-serif`;
+  c.font = `700 ${size}px "Bricolage Grotesque", "Noto Greek", "Atkinson Extended", sans-serif`;
   c.fillText(value, x, y, width);
 }
 
@@ -74,6 +74,38 @@ export function demonstrate(
 ): boolean {
   const concept = f.title.toLowerCase();
   const text = [f.example, f.caption].filter(Boolean).join(" ");
+  if (
+    ["angka", "geometri", "pecahan"].includes(id) &&
+    /π|keliling lingkaran|lingkaran & mean/.test(concept + " " + text)
+  ) {
+    const radius = 102;
+    const angle = -Math.PI / 2 + turn * ease(t * 1.5);
+    ball(c, 0, -41, radius + 6, dark);
+    ball(c, 0, -41, radius, paper);
+    c.beginPath();
+    c.arc(0, -41, radius, -Math.PI / 2, angle);
+    c.lineWidth = 12;
+    c.strokeStyle = green;
+    c.stroke();
+    const u = radius * Math.cos(angle),
+      v = -41 + radius * Math.sin(angle);
+    line(c, 0, -41, u, v, orange, 7);
+    ball(c, u, v, 10, orange);
+    ball(c, 0, -41, 7, dark);
+    const sample = /jari-jari 7 cm/i.test(text) && /44 cm/.test(text);
+    caption(c, sample ? "7 cm" : "r", u * 0.5 + 22, (v - 41) * 0.5 - 18, 28);
+    box(c, -161, 86, 322, 73, dark, 18);
+    caption(
+      c,
+      sample ? (t < 0.6 ? "K = 2 × π × 7" : "K = 44 cm") : "K = 2πr",
+      0,
+      sample ? 123 : 107,
+      32,
+      gold,
+    );
+    if (!sample) caption(c, "L = πr²", 0, 141, 29, paper);
+    return true;
+  }
   if (
     /listrik|stopkontak/.test(concept) &&
     /bahaya|keselamatan|basah|sengat|aman/.test(

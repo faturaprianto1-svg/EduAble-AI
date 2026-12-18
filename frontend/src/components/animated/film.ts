@@ -14,8 +14,10 @@ const ink = "#30213e",
   cream = "#fff9e9";
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 const settle = (t: number) => 1 - (1 - clamp(t)) ** 3;
-const display = '"Bricolage Grotesque", sans-serif';
-const reading = '"Atkinson Hyperlegible Next Variable", sans-serif';
+const display =
+  '"Bricolage Grotesque", "Noto Greek", "Atkinson Extended", sans-serif';
+const reading =
+  '"Atkinson Hyperlegible Next Variable", "Noto Greek", "Atkinson Extended", "Bricolage Grotesque", sans-serif';
 
 // Subject-specific sets keep incidental words in an example from changing the lesson.
 export function motifFor(lesson: Lesson, index: number): MotifId {

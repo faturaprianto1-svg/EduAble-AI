@@ -311,9 +311,18 @@ function Player({
       setViewMode("video");
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        setVideoError(
-          (err as Error)?.message || "Gagal membuat berkas video pembelajaran.",
-        );
+        if (generated) {
+          if (!inVideoView) setVideoStep(0);
+          setViewMode("video");
+          setVideoError(
+            "Perangkat gagal merekam video baru. Video yang sudah tersedia tetap bisa diputar atau diunduh.",
+          );
+        } else {
+          setVideoError(
+            (err as Error)?.message ||
+              "Gagal membuat berkas video pembelajaran.",
+          );
+        }
       }
     } finally {
       if (renderAbortRef.current === ctrl) {

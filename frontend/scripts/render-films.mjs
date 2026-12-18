@@ -39,7 +39,13 @@ const { paintFilm, lessons, canonicalLessons, spokenCaption } = await import(
 const special = Object.fromEntries(
   Object.entries(canonicalLessons).map(([id, [, hash]]) => [hash, id]),
 );
+// Build hosts often have no fallback fonts for pi, vowel marks or arrows.
 for (const [name, path] of [
+  ["Noto Greek", "@fontsource/noto-sans/files/noto-sans-greek-700-normal"],
+  [
+    "Atkinson Extended",
+    "@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-ext-wght-normal",
+  ],
   [
     "Bricolage Grotesque",
     "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-700-normal",
